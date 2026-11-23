@@ -1,0 +1,270 @@
+import { describe, it, expect } from "@jest/globals"
+import {
+  buildGenerateTeamsRequest,
+  computeTeamDistribution,
+  CriterionFormValue,
+  describeTeamDistribution,
+  formatBackendError,
+  isValid,
+  TeamFormationFormValues,
+  validateTeamFormationSettings,
+} from "../src/lib/team-formation"
+import type { TeamGenerationOptions } from "../src/_temp_types/teamGeneration"
+
+// like the test course of the backend command create_team_formation_test_course
+const OPTIONS: TeamGenerationOptions = {
+  num_students: 24,
+  attributes: [
+    {
+      id: 1,
+      name: "Vorkenntnisse Programmierung",
+      question: "",
+      value_type: "Number",
+      manage_type: "UserManaged",
+      max_selections: 1,
+      options: [
+        { id: 11, label: "Anfänger", value: "1", num_students: 9 },
+        { id: 12, label: "Fortgeschritten", value: "2", num_students: 9 },
+        { id: 13, label: "Experte", value: "3", num_students: 6 },
+      ],
+    },
+    {
+      id: 2,
+      name: "Zeitfenster",
+      question: "",
+      value_type: "String",
+      manage_type: "UserManaged",
+      max_selections: 1,
+      options: [
+        { id: 21, label: "Montag vormittags", value: "MO_AM", num_students: 8 },
+        { id: 22, label: "Mittwoch nachmittags", value: "MI_PM", num_students: 8 },
+        { id: 23, label: "Freitag vormittags", value: "FR_AM", num_students: 8 },
+      ],
+    },
+    {
+      id: 3,
+      name: "Geschlecht",
+      question: "",
+      value_type: "String",
+      manage_type: "UserManaged",
+      max_selections: 1,
+      options: [
+        { id: 31, label: "weiblich", value: "w", num_students: 6 },
+        { id: 32, label: "männlich", value: "m", num_students: 17 },
+        { id: 33, label: "divers", value: "d", num_students: 1 },
+      ],
+    },
+  ],
+}
+
+const criterion = (
+  type: CriterionFormValue["type"],
+  attributeId: number | null,
+  extra: Partial<CriterionFormValue> = {},
+): CriterionFormValue => ({
+  key: `${type}-${attributeId}-${Math.random()}`,
+  type,
+  attributeId,
+  optionId: null,
+  minCount: 2,
+  ...extra,
+})
+
+const values = (
+  teamSize: TeamFormationFormValues["teamSize"],
+  criteria: CriterionFormValue[],
+): TeamFormationFormValues => ({ teamSize, criteria })
+
+describe("computeTeamDistribution", () => {
+  it("splits evenly", () => {
+    expect(computeTeamDistribution(24, 4)).toEqual({
+      totalTeams: 6,
+      minTeamSize: 4,
+      maxTeamSize: 4,
+      groups: [{ size: 4, count: 6 }],
+    })
+  })
+
+  it("makes some teams one student smaller", () => {
+    const distribution = computeTeamDistribution(26, 4)
+    expect(distribution).toEqual({
+      totalTeams: 7,
+      minTeamSize: 3,
+      maxTeamSize: 4,
+      groups: [
+        { size: 4, count: 5 },
+        { size: 3, count: 2 },
+      ],
+    })
+    expect(describeTeamDistribution(distribution!)).toBe(
+      "7 teams: 5 × 4 students, 2 × 3 students",
+    )
+  })
+
+  it("makes a team larger if smaller teams are not possible", () => {
+    // teams of 1 are not allowed, so 5 students in teams of 2 -> 3 + 2
+    expect(computeTeamDistribution(5, 2)?.groups).toEqual([
+      { size: 3, count: 1 },
+      { size: 2, count: 1 },
+    ])
+  })
+
+  it("returns null if the students cannot be split", () => {
+    expect(computeTeamDistribution(7, 5)).toBeNull()
+    expect(computeTeamDistribution(3, 4)).toBeNull()
+    expect(computeTeamDistribution(10, 1)).toBeNull()
+    expect(computeTeamDistribution(10, 2.5)).toBeNull()
+  })
+
+  it("every student gets a team", () => {
+    for (let students = 2; students <= 60; students++) {
+      for (let size = 2; size <= students; size++) {
+        const distribution = computeTeamDistribution(students, size)
+        if (!distribution) continue
+        const total = distribution.groups.reduce(
+          (sum, group) => sum + group.size * group.count,
+          0,
+        )
+        expect(total).toBe(students)
+        expect(distribution.maxTeamSize - distribution.minTeamSize).toBeLessThanOrEqual(1)
+        expect(distribution.minTeamSize).toBeGreaterThanOrEqual(2)
+      }
+    }
+  })
+})
+
+describe("validateTeamFormationSettings", () => {
+  it("accepts valid settings", () => {
+    const errors = validateTeamFormationSettings(
+      values(4, [
+        criterion("tokenism", 3, { optionId: 31 }),
+        criterion("cluster", 2),
+        criterion("distribute", 1),
+      ]),
+      OPTIONS,
+    )
+    expect(errors).toEqual({})
+    expect(isValid(errors)).toBe(true)
+  })
+
+  it("rejects a missing, too small or too large team size", () => {
+    const criteria = [criterion("distribute", 1)]
+    expect(validateTeamFormationSettings(values("", criteria), OPTIONS).teamSize).toBeDefined()
+    expect(validateTeamFormationSettings(values(1, criteria), OPTIONS).teamSize).toMatch(
+      "at least 2",
+    )
+    expect(validateTeamFormationSettings(values(25, criteria), OPTIONS).teamSize).toMatch(
+      "(24)",
+    )
+  })
+
+  it("rejects a team size that does not fit the number of students", () => {
+    const options = { ...OPTIONS, num_students: 7 }
+    expect(
+      validateTeamFormationSettings(values(5, [criterion("distribute", 1)]), options).teamSize,
+    ).toMatch("cannot be split")
+  })
+
+  it("rejects a course without students", () => {
+    const options = { ...OPTIONS, num_students: 0 }
+    expect(
+      validateTeamFormationSettings(values(4, [criterion("distribute", 1)]), options).teamSize,
+    ).toMatch("no students")
+  })
+
+  it("needs at least one criterion", () => {
+    expect(validateTeamFormationSettings(values(4, []), OPTIONS).criteria).toBe(
+      "Select at least one criterion.",
+    )
+  })
+
+  it("needs an attribute per criterion", () => {
+    const errors = validateTeamFormationSettings(
+      values(4, [criterion("distribute", 1), criterion("cluster", null)]),
+      OPTIONS,
+    )
+    expect(errors.criteria).toEqual([undefined, { attributeId: "Select an attribute." }])
+  })
+
+  it("rejects distributing and clustering the same attribute", () => {
+    const errors = validateTeamFormationSettings(
+      values(4, [criterion("distribute", 2), criterion("cluster", 2)]),
+      OPTIONS,
+    )
+    expect(errors.criteria).toEqual([
+      undefined,
+      { attributeId: "\"Zeitfenster\" cannot be distributed and clustered at the same time." },
+    ])
+  })
+
+  it("rejects the same criterion twice", () => {
+    const errors = validateTeamFormationSettings(
+      values(4, [criterion("distribute", 1), criterion("distribute", 1)]),
+      OPTIONS,
+    )
+    expect(errors.criteria).toEqual([
+      undefined,
+      { attributeId: "This criterion is already in the list." },
+    ])
+  })
+
+  it("checks the group of the tokenism protection", () => {
+    const check = (extra: Partial<CriterionFormValue>, teamSize = 4) => {
+      const errors = validateTeamFormationSettings(
+        values(teamSize, [criterion("tokenism", 3, extra)]),
+        OPTIONS,
+      )
+      expect(typeof errors.criteria).not.toBe("string")
+      return Array.isArray(errors.criteria) ? errors.criteria[0] : undefined
+    }
+    expect(check({ optionId: null })).toEqual({ optionId: "Select the group to protect." })
+    // only one student is "divers": they would always be alone
+    expect(check({ optionId: 33 })?.optionId).toMatch("Only 1 student belongs")
+    expect(check({ optionId: 31, minCount: 1 })?.minCount).toBeDefined()
+    // 24 students in teams of 4: the group cannot have 5 students in a team
+    expect(check({ optionId: 31, minCount: 5 })?.minCount).toMatch("smallest team (4")
+    expect(check({ optionId: 31, minCount: 3 })).toBeUndefined()
+  })
+})
+
+describe("buildGenerateTeamsRequest", () => {
+  it("passes team sizes and criteria in the order of priority", () => {
+    const request = buildGenerateTeamsRequest(
+      values(4, [
+        criterion("cluster", 2),
+        criterion("tokenism", 3, { optionId: 31, minCount: 2 }),
+        criterion("distribute", 1),
+      ]),
+      26,
+    )
+    expect(request).toEqual({
+      min_team_size: 3,
+      max_team_size: 4,
+      total_teams: 7,
+      criteria: [
+        { type: "cluster", attribute: 2 },
+        { type: "tokenism", attribute: 3, option: 31, min_count: 2 },
+        { type: "distribute", attribute: 1 },
+      ],
+    })
+  })
+})
+
+describe("formatBackendError", () => {
+  it("reads the error of the team generation", () => {
+    expect(formatBackendError({ error: "Invalid team generation input: x" })).toBe(
+      "Invalid team generation input: x",
+    )
+  })
+
+  it("reads nested serializer errors", () => {
+    expect(
+      formatBackendError({ criteria: [{}, { option: ["Select a value."] }] }),
+    ).toBe("Select a value.")
+  })
+
+  it("returns undefined without a message", () => {
+    expect(formatBackendError(new Error())).toBeUndefined()
+    expect(formatBackendError(undefined)).toBeUndefined()
+  })
+})

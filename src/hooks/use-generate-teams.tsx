@@ -4,10 +4,8 @@ import { useMutation } from "@tanstack/react-query"
 import { defaultMutationFn } from "@/app/(providers)/query-client-provider"
 import { Button } from "@/components/ui/button"
 import { useRouter } from "next/navigation"
-
-interface GenerateTeamsParams {
-  attribute: number;
-}
+import { GenerateTeamsRequest } from "@/_temp_types/teamGeneration"
+import { formatBackendError } from "@/lib/team-formation"
 
 interface GenerateTeamsResponse {
   team_set_id: number;
@@ -18,12 +16,12 @@ export const useGenerateTeams = () => {
   const { courseId } = useCourse()
   const router = useRouter()
 
-  const mutation = useMutation<GenerateTeamsResponse, any, GenerateTeamsParams>(
+  const mutation = useMutation<GenerateTeamsResponse, any, GenerateTeamsRequest>(
     {
-      mutationFn: async ({ attribute }) => {
+      mutationFn: async (settings) => {
         return defaultMutationFn(
           `courses/${courseId}/generate_teams/`,
-          { attribute },
+          settings,
           { allowEmptyResponse: true },
         )
       },
@@ -42,11 +40,14 @@ export const useGenerateTeams = () => {
           ),
         })
       },
-      onError: () => {
+      onError: (error) => {
+        // the backend explains invalid settings or a failing algorithm, show that
+        const message = formatBackendError(error)
         toast({
           variant: "destructive",
           title: "Unable to generate teams",
           description:
+            message ??
             "Please relaunch Teamable from your Canvas dashboard. If the issue persists, please contact support.",
         })
       },
