@@ -19,7 +19,7 @@ export const GenerateTeamsAttributeSelector = ({
   open: boolean;
   setOpen: (open: boolean) => void;
   isPending: boolean;
-  onSubmit: (args: { attribute: number }) => Promise<void>;
+  onSubmit: (args: { attribute?: number }) => Promise<void>;
 }) => {
   const [selectedGradeAttribute, setSelectedGradeAttribute] = useState<
     { id: number; name: string } | undefined
@@ -31,7 +31,7 @@ export const GenerateTeamsAttributeSelector = ({
         <DialogHeader>
           <DialogTitle>Select a grade source</DialogTitle>
           <DialogDescription>
-            Please select a grade attribute to use for team generation.
+            Optionally select a grade attribute to use for team generation.
           </DialogDescription>
         </DialogHeader>
         <GradeSourceAttributeSelector
@@ -42,11 +42,9 @@ export const GenerateTeamsAttributeSelector = ({
         <DialogFooter>
           <Button
             type="submit"
-            disabled={!selectedGradeAttribute}
             loading={isPending}
             onClick={async () => {
-              if (!selectedGradeAttribute) return
-              await onSubmit({ attribute: selectedGradeAttribute.id })
+              await onSubmit({ attribute: selectedGradeAttribute?.id })
               setOpen(false)
             }}
           >

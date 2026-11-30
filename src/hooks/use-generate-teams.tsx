@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button"
 import { useRouter } from "next/navigation"
 
 interface GenerateTeamsParams {
-  attribute: number;
+  // without an attribute, the backend uses all attributes of the course
+  attribute?: number;
 }
 
 interface GenerateTeamsResponse {
