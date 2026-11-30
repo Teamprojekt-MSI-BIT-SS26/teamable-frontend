@@ -77,8 +77,8 @@ export const GradeSourceAttributeSelectorWithData = ({
         >
           {selectedAttribute
             ? gradeAttributes.find(
-              (canvasAssignment) =>
-                canvasAssignment.id === selectedAttribute.id,
+              (attribute) =>
+                attribute.id === selectedAttribute.id,
             )?.name
             : "Select attribute..."}
           <CaretSortIcon className="ml-2 h-4 w-4 shrink-0 opacity-50" />

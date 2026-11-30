@@ -30,7 +30,8 @@ const PrivacyPolicyPage = () => {
           </Text>
           <Text element="p" className="italic max-w-[64ch]">
             By agreeing to use Study Buddy, you authorize the application to
-            access this information from Canvas solely for the purpose of
+            access this information from your institution&apos;s learning
+            management system solely for the purpose of
             matching you with compatible study partners. The information
             collected will not be used for any other purpose or shared with
             third parties external to the University.
