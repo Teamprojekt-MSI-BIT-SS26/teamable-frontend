@@ -1,4 +1,6 @@
 import { OnboardingProgress } from "@/_temp_types/onboarding"
+import { useCourse } from "@/app/(app)/course/[courseId]/(hooks)/useCourse"
+import { getUnavailableHint } from "@/lib/lms"
 import { GenerateTeamsAttributeSelector } from "@/app/(app)/course/[courseId]/components/GenerateTeamsAttributeSelector"
 import { GenerateOptInQuiz } from "@/app/(app)/course/[courseId]/setup/(components)/GenerateOptInQuiz"
 import { StepDefinition } from "@/app/(app)/course/[courseId]/setup/(components)/SetupStepDetailCard"
@@ -18,6 +20,7 @@ interface UseSetupStepsReturnType {
 
 export const useSetupSteps = (): UseSetupStepsReturnType => {
   const { data, isLoading, refetch } = useOnboardingProgress()
+  const { lms } = useCourse()
 
   const {
     importStudentsAsync,
@@ -60,6 +63,8 @@ export const useSetupSteps = (): UseSetupStepsReturnType => {
         await refetch()
       },
       loading: importStudentGradebookDataPending,
+      disabled: !lms.features.importGradebook,
+      disabledReason: getUnavailableHint(lms),
     },
     GENERATE_TEAMS: {
       content: "Generate teams",
@@ -138,17 +143,53 @@ type StepKey = (typeof STEP)[keyof typeof STEP];
 
 const ImportStudentsComponent = () => {
   const { data, isLoading } = useOnboardingProgress()
+  const { lms } = useCourse()
   return (
     <div className="flex flex-col gap-4 max-w-[55ch]">
       <p className="leading-relaxed">
-        Import all students from your connected Canvas course into Teamable.
+        Import all students from your connected course in {lms.name} into
+        Teamable.
       </p>
+      {lms.features.optInQuiz ? (
+        <p className="leading-relaxed">
+          If you wish for students to opt-in to being imported into Teamable,
+          you can do so by creating a quiz in {lms.name} here. Only students
+          who respond affirmatively to this will be imported.
+        </p>
+      ) : (
+        <p className="leading-relaxed text-muted-foreground">
+          Opt-in quizzes are not yet available for courses in {lms.name}.
+        </p>
+      )}
+      {!isLoading && !data?.has_students && (
+        <GenerateOptInQuiz
+          disabled={!lms.features.optInQuiz}
+          disabledReason={getUnavailableHint(lms)}
+        />
+      )}
+    </div>
+  )
+}
+
+const StudentDataComponent = () => {
+  const { lms } = useCourse()
+  return (
+    <div className="flex flex-col gap-4 max-w-[55ch]">
       <p className="leading-relaxed">
-        If you wish for students to opt-in to being imported into Teamable, you
-        can do so by creating a quiz in Canvas here. Only students who respond
-        affirmatively to this will be imported.
+        Gather student data for each attribute in the student profile.
       </p>
-      {!isLoading && !data?.has_students && <GenerateOptInQuiz />}
+      {lms.features.importGradebook ? (
+        <p className="leading-relaxed">
+          Import gradebook data from {lms.name} for each student. This will be
+          processed into values indicating the relative performance of each
+          student.
+        </p>
+      ) : (
+        <p className="leading-relaxed text-muted-foreground">
+          Importing gradebook data is not yet available for courses in{" "}
+          {lms.name}.
+        </p>
+      )}
     </div>
   )
 }
@@ -171,17 +212,7 @@ const BASE_STEPS: Record<StepKey, StepDefinition> = {
   },
   [STEP.STUDENT_DATA]: {
     title: "Elicit student information",
-    description: (
-      <div className="flex flex-col gap-4 max-w-[55ch]">
-        <p className="leading-relaxed">
-          Gather student data for each attribute in the student profile.
-        </p>
-        <p className="leading-relaxed">
-          Import Canvas gradebook data for each student. This will be processed
-          into values indicating the relative performance of each student.
-        </p>
-      </div>
-    ),
+    description: <StudentDataComponent />,
     current: false,
     completed: false,
     enabled: true,

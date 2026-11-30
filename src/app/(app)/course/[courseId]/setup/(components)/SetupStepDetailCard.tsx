@@ -40,12 +40,22 @@ export const SetupStepDetailCard = ({ steps }: StepDetailCardProps) => {
         </div>
         <div className="flex gap-2 flex-wrap">
           {selectedStep.action && (
-            <Button
-              onClick={selectedStep.action.onClick}
-              loading={selectedStep.action.loading}
+            // wrapper carries the tooltip, since disabled buttons ignore pointer events
+            <span
+              title={
+                selectedStep.action.disabled
+                  ? selectedStep.action.disabledReason
+                  : undefined
+              }
             >
-              {selectedStep.action.content}
-            </Button>
+              <Button
+                onClick={selectedStep.action.onClick}
+                loading={selectedStep.action.loading}
+                disabled={selectedStep.action.disabled}
+              >
+                {selectedStep.action.content}
+              </Button>
+            </span>
           )}
         </div>
       </div>

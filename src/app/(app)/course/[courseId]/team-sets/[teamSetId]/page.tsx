@@ -5,7 +5,7 @@ import { useCourse } from "@/app/(app)/course/[courseId]/(hooks)/useCourse"
 import { useParams } from "next/navigation"
 import { useTeamSet } from "@/hooks/use-team-set"
 import { useExportTeamSetLms } from "@/hooks/use-export-team-set-lms"
-import { title } from "../../../../../../../utils/string"
+import { getUnavailableHint } from "@/lib/lms"
 import { TeamSet } from "@/_temp_types/teamSet"
 import { DataTable } from "@/components/ui/data-table"
 import React from "react"
@@ -14,7 +14,7 @@ import { columns } from "@/app/(app)/course/[courseId]/team-sets/[teamSetId]/col
 
 export default function TeamSetDetailPage() {
   const { teamSetId } = useParams<{ teamSetId: `${number}` }>()
-  const { courseId, lmsType } = useCourse()
+  const { courseId, lms } = useCourse()
   const { data: teamSet, isLoading } = useTeamSet({
     teamSetId: Number(teamSetId),
   })
@@ -44,8 +44,10 @@ export default function TeamSetDetailPage() {
       actions={[
         {
           onClick: () => exportTeamSetAsync({ teamSet: Number(teamSetId) }),
-          content: `Export to ${title(lmsType)}`,
+          content: `Export to ${lms.name}`,
           loading: isPending,
+          disabled: !lms.features.exportTeams,
+          disabledReason: getUnavailableHint(lms),
         },
       ]}
     >

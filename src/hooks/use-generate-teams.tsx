@@ -1,5 +1,6 @@
 import { useToast } from "@/hooks/use-toast"
 import { useCourse } from "@/app/(app)/course/[courseId]/(hooks)/useCourse"
+import { getRelaunchHint } from "@/lib/lms"
 import { useMutation } from "@tanstack/react-query"
 import { defaultMutationFn } from "@/app/(providers)/query-client-provider"
 import { Button } from "@/components/ui/button"
@@ -15,7 +16,7 @@ interface GenerateTeamsResponse {
 
 export const useGenerateTeams = () => {
   const { toast } = useToast()
-  const { courseId } = useCourse()
+  const { courseId, lms } = useCourse()
   const router = useRouter()
 
   const mutation = useMutation<GenerateTeamsResponse, any, GenerateTeamsParams>(
@@ -47,7 +48,7 @@ export const useGenerateTeams = () => {
           variant: "destructive",
           title: "Unable to generate teams",
           description:
-            "Please relaunch Teamable from your Canvas dashboard. If the issue persists, please contact support.",
+            getRelaunchHint(lms),
         })
       },
     },

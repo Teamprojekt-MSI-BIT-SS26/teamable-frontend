@@ -6,4 +6,7 @@ export interface Action {
   onClick: () => void;
   content: ReactNode;
   loading: boolean;
+  disabled?: boolean;
+  /** Shown as a tooltip when the action is disabled. */
+  disabledReason?: string;
 }

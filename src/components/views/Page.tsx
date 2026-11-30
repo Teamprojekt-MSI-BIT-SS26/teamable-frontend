@@ -86,10 +86,15 @@ const PageView = ({ children, title, breadcrumbs, actions }: PageViewProps) => {
                     className="absolute right-0 z-50 min-w-[200px] space-y-3"
                   >
                     {actions.map((action, index) => (
-                      <DropdownMenuItem key={`action-${index}`}>
+                      <DropdownMenuItem
+                        key={`action-${index}`}
+                        disabled={action.disabled}
+                        title={action.disabled ? action.disabledReason : undefined}
+                      >
                         <Button
                           onClick={action.onClick}
                           loading={action.loading}
+                          disabled={action.disabled}
                           variant="ghost"
                           size="sm"
                           className="gap-0"
@@ -103,14 +108,20 @@ const PageView = ({ children, title, breadcrumbs, actions }: PageViewProps) => {
               </div>
               <div className="hidden md:flex gap-1 ">
                 {actions.map((action, index) => (
-                  <Button
+                  // wrapper carries the tooltip, since disabled buttons ignore pointer events
+                  <span
                     key={`action-${index}`}
-                    onClick={action.onClick}
-                    loading={action.loading}
-                    size="sm"
+                    title={action.disabled ? action.disabledReason : undefined}
                   >
-                    {action.content}
-                  </Button>
+                    <Button
+                      onClick={action.onClick}
+                      loading={action.loading}
+                      disabled={action.disabled}
+                      size="sm"
+                    >
+                      {action.content}
+                    </Button>
+                  </span>
                 ))}
               </div>
             </div>

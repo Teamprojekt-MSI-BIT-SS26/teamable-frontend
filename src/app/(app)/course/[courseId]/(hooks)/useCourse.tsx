@@ -11,12 +11,15 @@ import {
 import { useParams } from "next/navigation"
 import {Course, CourseSection} from "@/_temp_types/course"
 import { useQuery } from "@tanstack/react-query"
+import { LmsType } from "@/_temp_types/organization"
+import { getLmsConfig, LmsConfig } from "@/lib/lms"
 
 interface CourseContextType {
   courseId: number;
   courseName: string;
   sections: CourseSection[];
-  lmsType: string;
+  lmsType: LmsType | null;
+  lms: LmsConfig;
 };
 
 const CourseContext = createContext<CourseContextType>({} as CourseContextType)
@@ -61,6 +64,7 @@ export const CourseProvider: React.FC<PropsWithChildren> = ({ children }) => {
         courseName: course.name,
         sections: course.sections,
         lmsType: course.organization.lms_type,
+        lms: getLmsConfig(course.organization.lms_type),
       }}
     >
       {children}
