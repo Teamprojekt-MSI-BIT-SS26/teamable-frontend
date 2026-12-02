@@ -17,41 +17,41 @@ const OPTIONS: TeamGenerationOptions = {
   attributes: [
     {
       id: 1,
-      name: "Vorkenntnisse Programmierung",
+      name: "Programming experience",
       question: "",
       value_type: "Number",
       manage_type: "UserManaged",
       max_selections: 1,
       options: [
-        { id: 11, label: "Anfänger", value: "1", num_students: 9 },
-        { id: 12, label: "Fortgeschritten", value: "2", num_students: 9 },
-        { id: 13, label: "Experte", value: "3", num_students: 6 },
+        { id: 11, label: "Beginner", value: "1", num_students: 9 },
+        { id: 12, label: "Intermediate", value: "2", num_students: 9 },
+        { id: 13, label: "Expert", value: "3", num_students: 6 },
       ],
     },
     {
       id: 2,
-      name: "Zeitfenster",
+      name: "Time slot",
       question: "",
       value_type: "String",
       manage_type: "UserManaged",
       max_selections: 1,
       options: [
-        { id: 21, label: "Montag vormittags", value: "MO_AM", num_students: 8 },
-        { id: 22, label: "Mittwoch nachmittags", value: "MI_PM", num_students: 8 },
-        { id: 23, label: "Freitag vormittags", value: "FR_AM", num_students: 8 },
+        { id: 21, label: "Monday morning", value: "MO_AM", num_students: 8 },
+        { id: 22, label: "Wednesday afternoon", value: "WE_PM", num_students: 8 },
+        { id: 23, label: "Friday morning", value: "FR_AM", num_students: 8 },
       ],
     },
     {
       id: 3,
-      name: "Geschlecht",
+      name: "Gender",
       question: "",
       value_type: "String",
       manage_type: "UserManaged",
       max_selections: 1,
       options: [
-        { id: 31, label: "weiblich", value: "w", num_students: 6 },
-        { id: 32, label: "männlich", value: "m", num_students: 17 },
-        { id: 33, label: "divers", value: "d", num_students: 1 },
+        { id: 31, label: "female", value: "f", num_students: 6 },
+        { id: 32, label: "male", value: "m", num_students: 17 },
+        { id: 33, label: "diverse", value: "d", num_students: 1 },
       ],
     },
   ],
@@ -193,7 +193,7 @@ describe("validateTeamFormationSettings", () => {
     )
     expect(errors.criteria).toEqual([
       undefined,
-      { attributeId: "\"Zeitfenster\" cannot be distributed and clustered at the same time." },
+      { attributeId: "\"Time slot\" cannot be distributed and clustered at the same time." },
     ])
   })
 
@@ -218,7 +218,7 @@ describe("validateTeamFormationSettings", () => {
       return Array.isArray(errors.criteria) ? errors.criteria[0] : undefined
     }
     expect(check({ optionId: null })).toEqual({ optionId: "Select the group to protect." })
-    // only one student is "divers": they would always be alone
+    // only one student is "diverse": they would always be alone
     expect(check({ optionId: 33 })?.optionId).toMatch("Only 1 student belongs")
     expect(check({ optionId: 31, minCount: 1 })?.minCount).toBeDefined()
     // 24 students in teams of 4: the group cannot have 5 students in a team
