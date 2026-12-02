@@ -54,7 +54,7 @@ export const columns: ColumnDef<Team>[] = [
             <Badge
               key={member.id}
               variant="secondary"
-              className="group rounded-sm hover:bg-zinc-700 hover:cursor-pointer transition-colors duration-300"
+              className={`rounded-sm ${member.lms_link ? "group hover:bg-zinc-700 hover:cursor-pointer transition-colors duration-300" : ""}`}
               onClick={() => {
                 if (!member.lms_link) return
                 window.open(member.lms_link, "_blank")
@@ -62,7 +62,7 @@ export const columns: ColumnDef<Team>[] = [
             >
               <Text
                 element="p"
-                className="group-hover:text-white text-sm transition-colors duration-300"
+                className={`text-sm ${member.lms_link ? "group-hover:text-white transition-colors duration-300" : ""}`}
               >
                 {member.name}
               </Text>

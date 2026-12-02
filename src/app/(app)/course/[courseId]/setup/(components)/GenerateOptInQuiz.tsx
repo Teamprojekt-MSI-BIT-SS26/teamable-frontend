@@ -6,7 +6,12 @@ import { useMemo } from "react"
 
 import { Link1Icon } from "@radix-ui/react-icons"
 
-export const GenerateOptInQuiz = () => {
+interface GenerateOptInQuizProps {
+  disabled?: boolean;
+  disabledReason?: string;
+}
+
+export const GenerateOptInQuiz = ({ disabled = false, disabledReason }: GenerateOptInQuizProps) => {
   const { data, refetch } = useOnboardingProgress()
   const { createOptInQuizAsync, isPending } = useCreateOptInQuiz()
 
@@ -18,9 +23,12 @@ export const GenerateOptInQuiz = () => {
     <div
       className={`
         flex px-6 p-4 items-center justify-between border rounded-lg transition border-gray-300
-        hover:cursor-pointer hover:bg-gray-100
+        ${disabled ? "opacity-50 cursor-not-allowed" : "hover:cursor-pointer hover:bg-gray-100"}
       `}
+      title={disabled ? disabledReason : undefined}
+      aria-disabled={disabled}
       onClick={async () => {
+        if (disabled) return
         if (!isPending && !hasCreatedOptInQuiz) {
           await createOptInQuizAsync(undefined)
           await refetch()
@@ -35,7 +43,7 @@ export const GenerateOptInQuiz = () => {
         className={`
           flex-shrink-0 inline-flex items-center justify-center rounded-full w-[2rem] h-[2rem] text-white text-sm 
           ${hasCreatedOptInQuiz ? "bg-green-500" : "bg-black"}
-          hover:cursor-pointer
+          ${disabled ? "" : "hover:cursor-pointer"}
         `}
       >
         {hasCreatedOptInQuiz ? <Link1Icon className="w-5 fill-current" /> : "->"}

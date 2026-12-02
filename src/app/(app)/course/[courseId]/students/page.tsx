@@ -1,6 +1,8 @@
 "use client"
 
 import PageView from "@/components/views/Page"
+import { useCourse } from "@/app/(app)/course/[courseId]/(hooks)/useCourse"
+import { getUnavailableHint } from "@/lib/lms"
 import { useImportStudentGradebookData } from "@/hooks/use-import-student-gradebook-data"
 import { useImportStudentsFromLms } from "@/hooks/use-import-students-from-lms"
 import { StudentsProvider, useStudents } from "./(hooks)/useStudents"
@@ -16,6 +18,7 @@ export default function StudentsPage() {
 
 const StudentsPageView = () => {
   const { refetch } = useStudents()
+  const { lms } = useCourse()
 
   const {
     importStudentsAsync,
@@ -51,6 +54,8 @@ const StudentsPageView = () => {
             await refetch()
           },
           loading: importStudentGradebookDataPending,
+          disabled: !lms.features.importGradebook,
+          disabledReason: getUnavailableHint(lms),
         },
       ]}
     >

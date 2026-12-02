@@ -1,16 +1,17 @@
 import { useCourse } from "@/app/(app)/course/[courseId]/(hooks)/useCourse"
+import { getRelaunchHint } from "@/lib/lms"
 import { defaultMutationFn } from "@/app/(providers)/query-client-provider"
 import { useToast } from "@/hooks/use-toast"
 import { useMutation } from "@tanstack/react-query"
 
 export const useImportStudentsFromLms = () => {
   const { toast } = useToast()
-  const { courseId } = useCourse()
+  const { courseId, lms } = useCourse()
 
   const importStudentsAsync = async () => {
     toast({
       title: "Importing students",
-      description: "Please wait while we import students from your LMS.",
+      description: `Please wait while we import students from ${lms.name}.`,
     })
     await mutation.mutateAsync()
   }
@@ -31,7 +32,7 @@ export const useImportStudentsFromLms = () => {
         variant: "destructive",
         title: "Unable to import students",
         description:
-          "Please relaunch Teamable from your Canvas dashboard. If the issue persists, please contact support.",
+          getRelaunchHint(lms),
       })
     },
   })
