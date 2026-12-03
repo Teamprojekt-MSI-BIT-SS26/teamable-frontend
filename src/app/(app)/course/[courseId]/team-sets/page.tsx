@@ -13,10 +13,10 @@ import { GenerateTeamsAttributeSelector } from "@/app/(app)/course/[courseId]/co
 
 export default function TeamSetListPage() {
   const { courseId } = useCourse()
-  const { data, refetch } = useListTeamSets()
+  const { data } = useListTeamSets()
   const router = useRouter()
 
-  const { generateTeamsAsync, isPending } = useGenerateTeams()
+  const { generateTeams, isGenerating } = useGenerateTeams()
 
   const rowAction = (row: Omit<TeamSet, "teams">) => {
     router.push(`/course/${courseId}/team-sets/${row.id}`)
@@ -38,7 +38,7 @@ export default function TeamSetListPage() {
             setSelectGradeSourceDialogOpen(true)
           },
           content: "Generate teams",
-          loading: isPending,
+          loading: isGenerating,
         },
       ]}
     >
@@ -55,11 +55,18 @@ export default function TeamSetListPage() {
       <GenerateTeamsAttributeSelector
         open={selectGradeSourceDialogOpen}
         setOpen={setSelectGradeSourceDialogOpen}
-        isPending={isPending}
-        onSubmit={async ({ attribute }) => {
-          await generateTeamsAsync({ attribute })
-          void refetch()
-        }}
+        isPending={isGenerating}
+        onSubmit={({ attribute }) =>
+          generateTeams(
+            { attribute },
+            {
+              onSuccess: ({ team_set_id }) => {
+                setSelectGradeSourceDialogOpen(false)
+                router.push(`/course/${courseId}/team-sets/${team_set_id}`)
+              },
+            },
+          )
+        }
       />
     </PageView>
   )

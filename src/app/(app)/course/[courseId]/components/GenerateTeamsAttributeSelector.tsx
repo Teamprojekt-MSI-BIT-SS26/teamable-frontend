@@ -19,14 +19,20 @@ export const GenerateTeamsAttributeSelector = ({
   open: boolean;
   setOpen: (open: boolean) => void;
   isPending: boolean;
-  onSubmit: (args: { attribute?: number }) => Promise<void>;
+  onSubmit: (args: { attribute?: number }) => void;
 }) => {
   const [selectedGradeAttribute, setSelectedGradeAttribute] = useState<
     { id: number; name: string } | undefined
   >()
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(open) => {
+        if (isPending) return
+        setOpen(open)
+      }}
+    >
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Select a grade source</DialogTitle>
@@ -39,14 +45,15 @@ export const GenerateTeamsAttributeSelector = ({
             setSelectedGradeAttribute(gradeAttribute)
           }}
         />
+        <p role="status" aria-live="polite" className="text-sm">
+          {isPending &&
+            "Generating teams. This can take up to two minutes, please keep this page open."}
+        </p>
         <DialogFooter>
           <Button
             type="submit"
             loading={isPending}
-            onClick={async () => {
-              await onSubmit({ attribute: selectedGradeAttribute?.id })
-              setOpen(false)
-            }}
+            onClick={() => onSubmit({ attribute: selectedGradeAttribute?.id })}
           >
             Generate teams
           </Button>

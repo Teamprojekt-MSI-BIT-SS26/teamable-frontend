@@ -6,7 +6,9 @@ import { useParams } from "next/navigation"
 import { useTeamSet } from "@/hooks/use-team-set"
 import { useExportTeamSetLms } from "@/hooks/use-export-team-set-lms"
 import { getUnavailableHint } from "@/lib/lms"
-import { TeamSet } from "@/_temp_types/teamSet"
+import { getTeamsToDisplay } from "@/lib/team-generation"
+import { Button } from "@/components/ui/button"
+import { Text } from "@/components/ui/text"
 import { DataTable } from "@/components/ui/data-table"
 import React from "react"
 import { Team } from "@/_temp_types/team"
@@ -15,19 +17,46 @@ import { columns } from "@/app/(app)/course/[courseId]/team-sets/[teamSetId]/col
 export default function TeamSetDetailPage() {
   const { teamSetId } = useParams<{ teamSetId: `${number}` }>()
   const { courseId, lms } = useCourse()
-  const { data: teamSet, isLoading } = useTeamSet({
+  const {
+    data: teamSet,
+    isLoading,
+    isFetching,
+    refetch,
+  } = useTeamSet({
     teamSetId: Number(teamSetId),
   })
   const { exportTeamSetAsync, isPending } = useExportTeamSetLms()
 
-  if (!teamSetId || isLoading || !teamSet) return null
-
-  // todo: do this better
-  const unassignedStudentTeam: Team = {
-    id: 1,
-    name: "Unassigned Students",
-    slug: "unassigned-students",
-    members: [...teamSet.unassigned_students],
+  if (!teamSet) {
+    return (
+      <PageView
+        title="Team set"
+        breadcrumbs={[
+          { title: "Home", href: "/" },
+          { title: "Team sets", href: `/course/${courseId}/team-sets/` },
+        ]}
+      >
+        {isLoading ? (
+          <div role="status">
+            <Text element="p">Loading teams...</Text>
+          </div>
+        ) : (
+          <div role="alert" className="flex flex-col items-start gap-4">
+            <Text element="p">
+              The teams could not be loaded. Try again or relaunch Teamable
+              from {lms.name}.
+            </Text>
+            <Button
+              size="sm"
+              loading={isFetching}
+              onClick={() => void refetch()}
+            >
+              Try again
+            </Button>
+          </div>
+        )}
+      </PageView>
+    )
   }
 
   return (
@@ -54,7 +83,7 @@ export default function TeamSetDetailPage() {
       <DataTable<Team>
         columns={columns}
         isPaginated={false}
-        data={teamSet.teams ? [...teamSet.teams, unassignedStudentTeam] : []}
+        data={getTeamsToDisplay(teamSet)}
         searchBarOptions={{
           placeholder: "Search for a team or student",
           searchColumn: "name",

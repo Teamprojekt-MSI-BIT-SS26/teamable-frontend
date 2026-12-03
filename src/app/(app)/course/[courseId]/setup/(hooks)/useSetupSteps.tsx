@@ -9,6 +9,7 @@ import { useImportStudentGradebookData } from "@/hooks/use-import-student-gradeb
 import { useImportStudentsFromLms } from "@/hooks/use-import-students-from-lms"
 import { useOnboardingProgress } from "@/hooks/use-onboarding-progress"
 import { Action, NonEmptyArray } from "@/types"
+import { useRouter } from "next/navigation"
 import { ReactNode, useState } from "react"
 
 interface UseSetupStepsReturnType {
@@ -20,7 +21,8 @@ interface UseSetupStepsReturnType {
 
 export const useSetupSteps = (): UseSetupStepsReturnType => {
   const { data, isLoading, refetch } = useOnboardingProgress()
-  const { lms } = useCourse()
+  const { courseId, lms } = useCourse()
+  const router = useRouter()
 
   const {
     importStudentsAsync,
@@ -30,8 +32,7 @@ export const useSetupSteps = (): UseSetupStepsReturnType => {
     importGradebookDataAsync,
     isPending: importStudentGradebookDataPending,
   } = useImportStudentGradebookData()
-  const { generateTeamsAsync, isPending: generateTeamsPending } =
-    useGenerateTeams()
+  const { generateTeams, isGenerating } = useGenerateTeams()
 
   const [selectGradeSourceDialogOpen, setSelectGradeSourceDialogOpen] =
     useState(false)
@@ -71,7 +72,7 @@ export const useSetupSteps = (): UseSetupStepsReturnType => {
       onClick: async () => {
         setSelectGradeSourceDialogOpen(true)
       },
-      loading: generateTeamsPending,
+      loading: isGenerating,
     },
   }
 
@@ -89,11 +90,18 @@ export const useSetupSteps = (): UseSetupStepsReturnType => {
     <GenerateTeamsAttributeSelector
       open={selectGradeSourceDialogOpen}
       setOpen={setSelectGradeSourceDialogOpen}
-      isPending={generateTeamsPending}
-      onSubmit={async ({ attribute }) => {
-        await generateTeamsAsync({ attribute })
-        void refetch()
-      }}
+      isPending={isGenerating}
+      onSubmit={({ attribute }) =>
+        generateTeams(
+          { attribute },
+          {
+            onSuccess: ({ team_set_id }) => {
+              setSelectGradeSourceDialogOpen(false)
+              router.push(`/course/${courseId}/team-sets/${team_set_id}`)
+            },
+          },
+        )
+      }
     />
   )
 
