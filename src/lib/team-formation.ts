@@ -147,8 +147,8 @@ export function validateTeamFormationSettings(
     }
   }
 
+  // no criteria is fine: the teams are then formed randomly (see buildGenerateTeamsRequest)
   if (values.criteria.length === 0) {
-    errors.criteria = "Select at least one criterion."
     return errors
   }
 
@@ -236,6 +236,9 @@ export function isValid(errors: object): boolean {
 /**
  * Builds the request for the backend from valid settings. The order of the criteria
  * is kept, it is the priority for the priority algorithm.
+ *
+ * Without criteria (e.g. a course without attributes, as Moodle courses so far) the
+ * random algorithm is used: the backend rejects an empty list of criteria.
  */
 export function buildGenerateTeamsRequest(
   values: TeamFormationFormValues,
@@ -248,10 +251,16 @@ export function buildGenerateTeamsRequest(
   if (!distribution) {
     throw new Error("The team size does not fit the number of students.")
   }
-  return {
+  const teamSizes = {
     min_team_size: distribution.minTeamSize,
     max_team_size: distribution.maxTeamSize,
     total_teams: distribution.totalTeams,
+  }
+  if (values.criteria.length === 0) {
+    return { ...teamSizes, algorithm_type: "random" }
+  }
+  return {
+    ...teamSizes,
     criteria: values.criteria.map((criterion) =>
       criterion.type === "tokenism"
         ? {

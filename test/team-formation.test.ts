@@ -172,9 +172,16 @@ describe("validateTeamFormationSettings", () => {
     ).toMatch("no students")
   })
 
-  it("needs at least one criterion", () => {
-    expect(validateTeamFormationSettings(values(4, []), OPTIONS).criteria).toBe(
-      "Select at least one criterion.",
+  it("accepts no criteria (random teams)", () => {
+    expect(validateTeamFormationSettings(values(4, []), OPTIONS)).toEqual({})
+    // a course without attributes, e.g. a Moodle course
+    const withoutAttributes = { ...OPTIONS, attributes: [] }
+    expect(validateTeamFormationSettings(values(4, []), withoutAttributes)).toEqual({})
+  })
+
+  it("still checks the team size without criteria", () => {
+    expect(validateTeamFormationSettings(values(1, []), OPTIONS).teamSize).toMatch(
+      "at least 2",
     )
   })
 
@@ -246,6 +253,17 @@ describe("buildGenerateTeamsRequest", () => {
         { type: "tokenism", attribute: 3, option: 31, min_count: 2 },
         { type: "distribute", attribute: 1 },
       ],
+    })
+  })
+})
+
+describe("buildGenerateTeamsRequest without criteria", () => {
+  it("uses the random algorithm and sends no criteria", () => {
+    expect(buildGenerateTeamsRequest(values(4, []), 26)).toEqual({
+      min_team_size: 3,
+      max_team_size: 4,
+      total_teams: 7,
+      algorithm_type: "random",
     })
   })
 })

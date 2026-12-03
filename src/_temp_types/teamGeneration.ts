@@ -42,11 +42,21 @@ export interface TeamFormationCriterionRequest {
   min_count?: number
 }
 
-/** Body of POST courses/{id}/generate_teams/ sent by the settings form. */
-export interface GenerateTeamsRequest {
+/**
+ * Body of POST courses/{id}/generate_teams/ sent by the settings form: either criteria
+ * for the priority algorithm, or random teams if the teacher chose no criteria.
+ */
+export type GenerateTeamsRequest = {
   min_team_size: number
   max_team_size: number
   total_teams: number
-  /** most important criterion first */
-  criteria: TeamFormationCriterionRequest[]
-}
+} & (
+  | {
+    /** most important criterion first */
+    criteria: TeamFormationCriterionRequest[]
+  }
+  | {
+    /** no criteria chosen: the students are put into teams randomly */
+    algorithm_type: "random"
+  }
+)

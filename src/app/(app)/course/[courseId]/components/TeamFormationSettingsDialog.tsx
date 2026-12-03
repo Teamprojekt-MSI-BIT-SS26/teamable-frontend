@@ -124,7 +124,7 @@ export const TeamFormationSettingsDialog = ({
           <DialogTitle>Team formation settings</DialogTitle>
           <DialogDescription>
             Choose the team size and the criteria for the teams. The order of the
-            criteria is their priority.
+            criteria is their priority. Without criteria, the teams are formed randomly.
           </DialogDescription>
         </DialogHeader>
         {isLoading ? (
@@ -257,10 +257,17 @@ const TeamFormationSettingsForm = ({
                 </p>
               </div>
 
-              {options.attributes.length === 0 && (
-                <p className="text-sm text-muted-foreground">
-                  This course has no student attributes yet. Import grades from the
-                  LMS or create the test course (see documentation) to use criteria.
+              {options.attributes.length === 0 ? (
+                <p className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
+                  This course has no student attributes yet, so no criteria can be
+                  selected. The teams will be formed <strong>randomly</strong>, only the
+                  team size is used. To use criteria, import grades from the LMS or
+                  create the test course (see documentation).
+                </p>
+              ) : values.criteria.length === 0 && (
+                <p className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
+                  No criteria selected: the teams will be formed <strong>randomly</strong>,
+                  only the team size is used.
                 </p>
               )}
 
