@@ -9,7 +9,7 @@ import { TeamSet } from "@/_temp_types/teamSet"
 import { columns } from "@/app/(app)/course/[courseId]/team-sets/columns"
 import { useRouter } from "next/navigation"
 import { useGenerateTeams } from "@/hooks/use-generate-teams"
-import { GenerateTeamsAttributeSelector } from "@/app/(app)/course/[courseId]/components/GenerateTeamsAttributeSelector"
+import { TeamFormationSettingsDialog } from "@/app/(app)/course/[courseId]/components/TeamFormationSettingsDialog"
 
 export default function TeamSetListPage() {
   const { courseId } = useCourse()
@@ -22,7 +22,7 @@ export default function TeamSetListPage() {
     router.push(`/course/${courseId}/team-sets/${row.id}`)
   }
 
-  const [selectGradeSourceDialogOpen, setSelectGradeSourceDialogOpen] =
+  const [teamFormationDialogOpen, setTeamFormationDialogOpen] =
     useState(false)
 
   return (
@@ -35,7 +35,7 @@ export default function TeamSetListPage() {
       actions={[
         {
           onClick: async () => {
-            setSelectGradeSourceDialogOpen(true)
+            setTeamFormationDialogOpen(true)
           },
           content: "Generate teams",
           loading: isPending,
@@ -52,12 +52,12 @@ export default function TeamSetListPage() {
         }}
         rowAction={rowAction}
       />
-      <GenerateTeamsAttributeSelector
-        open={selectGradeSourceDialogOpen}
-        setOpen={setSelectGradeSourceDialogOpen}
+      <TeamFormationSettingsDialog
+        open={teamFormationDialogOpen}
+        setOpen={setTeamFormationDialogOpen}
         isPending={isPending}
-        onSubmit={async ({ attribute }) => {
-          await generateTeamsAsync({ attribute })
+        onSubmit={async (settings) => {
+          await generateTeamsAsync(settings)
           void refetch()
         }}
       />

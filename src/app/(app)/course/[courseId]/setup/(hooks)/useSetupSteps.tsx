@@ -1,7 +1,7 @@
 import { OnboardingProgress } from "@/_temp_types/onboarding"
 import { useCourse } from "@/app/(app)/course/[courseId]/(hooks)/useCourse"
 import { getUnavailableHint } from "@/lib/lms"
-import { GenerateTeamsAttributeSelector } from "@/app/(app)/course/[courseId]/components/GenerateTeamsAttributeSelector"
+import { TeamFormationSettingsDialog } from "@/app/(app)/course/[courseId]/components/TeamFormationSettingsDialog"
 import { GenerateOptInQuiz } from "@/app/(app)/course/[courseId]/setup/(components)/GenerateOptInQuiz"
 import { StepDefinition } from "@/app/(app)/course/[courseId]/setup/(components)/SetupStepDetailCard"
 import { useGenerateTeams } from "@/hooks/use-generate-teams"
@@ -33,7 +33,7 @@ export const useSetupSteps = (): UseSetupStepsReturnType => {
   const { generateTeamsAsync, isPending: generateTeamsPending } =
     useGenerateTeams()
 
-  const [selectGradeSourceDialogOpen, setSelectGradeSourceDialogOpen] =
+  const [teamFormationDialogOpen, setTeamFormationDialogOpen] =
     useState(false)
 
   if (!data || isLoading) {
@@ -69,7 +69,7 @@ export const useSetupSteps = (): UseSetupStepsReturnType => {
     GENERATE_TEAMS: {
       content: "Generate teams",
       onClick: async () => {
-        setSelectGradeSourceDialogOpen(true)
+        setTeamFormationDialogOpen(true)
       },
       loading: generateTeamsPending,
     },
@@ -86,12 +86,12 @@ export const useSetupSteps = (): UseSetupStepsReturnType => {
   })
 
   const addedComponents = (
-    <GenerateTeamsAttributeSelector
-      open={selectGradeSourceDialogOpen}
-      setOpen={setSelectGradeSourceDialogOpen}
+    <TeamFormationSettingsDialog
+      open={teamFormationDialogOpen}
+      setOpen={setTeamFormationDialogOpen}
       isPending={generateTeamsPending}
-      onSubmit={async ({ attribute }) => {
-        await generateTeamsAsync({ attribute })
+      onSubmit={async (settings) => {
+        await generateTeamsAsync(settings)
         void refetch()
       }}
     />
@@ -230,8 +230,9 @@ const BASE_STEPS: Record<StepKey, StepDefinition> = {
     description: (
       <div className="flex flex-col gap-4 max-w-[55ch]">
         <p className="leading-relaxed">
-          A pre-configuration we have set up for your course will be used to
-          automatically generate teams based on student gradebook data.
+          Choose the team size and the criteria for the teams (distribute or
+          cluster attributes, tokenism protection) and order them by priority.
+          Teamable then generates the teams automatically.
         </p>
       </div>
     ),
