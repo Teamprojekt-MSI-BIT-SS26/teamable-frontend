@@ -8,9 +8,10 @@ import { useExportTeamSetLms } from "@/hooks/use-export-team-set-lms"
 import { getUnavailableHint } from "@/lib/lms"
 import { TeamSet } from "@/_temp_types/teamSet"
 import { DataTable } from "@/components/ui/data-table"
-import React from "react"
+import React, { useState } from "react"
 import { Team } from "@/_temp_types/team"
 import { columns } from "@/app/(app)/course/[courseId]/team-sets/[teamSetId]/columns"
+import { MoodleTokenDialog } from "@/app/(app)/course/[courseId]/team-sets/[teamSetId]/(components)/MoodleTokenDialog"
 
 export default function TeamSetDetailPage() {
   const { teamSetId } = useParams<{ teamSetId: `${number}` }>()
@@ -18,7 +19,16 @@ export default function TeamSetDetailPage() {
   const { data: teamSet, isLoading } = useTeamSet({
     teamSetId: Number(teamSetId),
   })
-  const { exportTeamSetAsync, isPending } = useExportTeamSetLms()
+  const [tokenDialogOpen, setTokenDialogOpen] = useState(false)
+  const [tokenReason, setTokenReason] = useState<string>()
+  const { mutate: exportTeamSet, isPending } = useExportTeamSetLms({
+    onTokenRequired: (code, message) => {
+      // explain why only when a stored token stopped working
+      setTokenReason(code === "moodle_token_invalid" ? message : undefined)
+      setTokenDialogOpen(true)
+    },
+  })
+  const exportThisTeamSet = () => exportTeamSet({ teamSet: Number(teamSetId) })
 
   if (!teamSetId || isLoading || !teamSet) return null
 
@@ -43,7 +53,7 @@ export default function TeamSetDetailPage() {
       ]}
       actions={[
         {
-          onClick: () => exportTeamSetAsync({ teamSet: Number(teamSetId) }),
+          onClick: exportThisTeamSet,
           content: `Export to ${lms.name}`,
           loading: isPending,
           disabled: !lms.features.exportTeams,
@@ -59,6 +69,12 @@ export default function TeamSetDetailPage() {
           placeholder: "Search for a team or student",
           searchColumn: "name",
         }}
+      />
+      <MoodleTokenDialog
+        open={tokenDialogOpen}
+        setOpen={setTokenDialogOpen}
+        reason={tokenReason}
+        onSaved={exportThisTeamSet}
       />
     </PageView>
   )
