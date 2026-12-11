@@ -7,8 +7,21 @@
  * - distribute: mix the values of the attribute across the teams (heterogeneous teams)
  * - cluster: students with the same value end up in the same team (homogeneous teams)
  * - tokenism: no student of a group (attribute value) is alone in a team
+ * - project_preferences: students get a project they chose (no attribute)
+ * - social: friends and conflicts the students named are taken into account (no attribute)
  */
-export type TeamFormationCriterionType = "distribute" | "cluster" | "tokenism"
+export type TeamFormationCriterionType =
+  | "distribute"
+  | "cluster"
+  | "tokenism"
+  | "project_preferences"
+  | "social"
+
+/**
+ * How the algorithm treats friends or conflicts:
+ * enforce = as named, invert = the opposite, ignore = not at all
+ */
+export type RelationshipBehaviour = "enforce" | "invert" | "ignore"
 
 export interface TeamGenerationAttributeOption {
   id: number
@@ -28,18 +41,54 @@ export interface TeamGenerationAttribute {
   options: TeamGenerationAttributeOption[]
 }
 
+export interface TeamGenerationProject {
+  id: number
+  name: string
+  /** how many teams can work on the project */
+  number_of_teams: number
+  /** how many students chose the project as their first choice */
+  num_first_choices: number
+}
+
+export interface TeamGenerationProjectPreferences {
+  /** how many projects a student can rank */
+  max_choices: number
+  /** number of students who chose at least one project */
+  num_students: number
+  /** how many teams can get a project in total */
+  num_team_slots: number
+  projects: TeamGenerationProject[]
+}
+
+export interface TeamGenerationRelationships {
+  /** number of friends named (a mutual friendship counts twice) */
+  num_friends: number
+  /** number of conflicts named (a mutual conflict counts twice) */
+  num_conflicts: number
+  /** number of students who named at least one friend or conflict */
+  num_students: number
+}
+
 export interface TeamGenerationOptions {
   num_students: number
   attributes: TeamGenerationAttribute[]
+  /** null: the course has no projects */
+  project_preferences?: TeamGenerationProjectPreferences | null
+  relationships?: TeamGenerationRelationships
 }
 
 export interface TeamFormationCriterionRequest {
   type: TeamFormationCriterionType
-  attribute: number
+  /** for distribute, cluster and tokenism */
+  attribute?: number
   /** only for tokenism: the value (option) of the group to protect */
   option?: number
   /** only for tokenism: a team has none or at least min_count students of the group */
   min_count?: number
+  /** only for social */
+  friend_behaviour?: RelationshipBehaviour
+  /** only for social */
+  enemy_behaviour?: RelationshipBehaviour
 }
 
 /**
