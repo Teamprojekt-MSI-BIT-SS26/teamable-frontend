@@ -5,6 +5,7 @@
  */
 import type {
   GenerateTeamsRequest,
+  RelationshipBehaviour,
   TeamFormationCriterionType,
   TeamGenerationOptions,
 } from "../_temp_types/teamGeneration"
@@ -12,16 +13,32 @@ import type {
 export const DEFAULT_TEAM_SIZE = 4
 export const DEFAULT_TOKENISM_MIN_COUNT = 2
 export const MIN_TEAM_SIZE = 2
+export const DEFAULT_RELATIONSHIP_BEHAVIOUR: RelationshipBehaviour = "enforce"
+
+/** criteria that refer to an attribute of the course */
+export const ATTRIBUTE_CRITERION_TYPES: TeamFormationCriterionType[] = [
+  "distribute",
+  "cluster",
+  "tokenism",
+]
+
+export const isAttributeCriterion = (type: TeamFormationCriterionType): boolean =>
+  ATTRIBUTE_CRITERION_TYPES.includes(type)
 
 export interface CriterionFormValue {
   /** stable id for React keys and drag & drop */
   key: string
   type: TeamFormationCriterionType
+  /** only for distribute, cluster and tokenism */
   attributeId: number | null
   /** only for tokenism */
   optionId: number | null
   /** only for tokenism */
   minCount: number | ""
+  /** only for social */
+  friendBehaviour: RelationshipBehaviour
+  /** only for social */
+  enemyBehaviour: RelationshipBehaviour
 }
 
 export interface TeamFormationFormValues {
@@ -30,8 +47,9 @@ export interface TeamFormationFormValues {
   criteria: CriterionFormValue[]
 }
 
+/** "criterion": an error of the whole criterion, e.g. missing data */
 export type CriterionErrors = Partial<
-  Record<"attributeId" | "optionId" | "minCount", string>
+  Record<"attributeId" | "optionId" | "minCount" | "criterion", string>
 >
 
 export interface TeamFormationErrors {
@@ -160,6 +178,19 @@ export function validateTeamFormationSettings(
 
   const criteriaErrors = values.criteria.map((criterion) => {
     const criterionErrors: CriterionErrors = {}
+    if (!isAttributeCriterion(criterion.type)) {
+      if (seen.has(criterion.type)) {
+        criterionErrors.criterion = "This criterion is already in the list."
+      }
+      seen.add(criterion.type)
+      if (criterion.type === "project_preferences") {
+        validateProjectPreferences(options, distribution, criterionErrors)
+      } else if (criterion.type === "social" && !hasRelationships(options)) {
+        criterionErrors.criterion = NO_RELATIONSHIPS_MESSAGE
+      }
+      return Object.keys(criterionErrors).length > 0 ? criterionErrors : undefined
+    }
+
     const attribute =
       criterion.attributeId === null
         ? undefined
@@ -229,6 +260,73 @@ function validateTokenism(
   }
 }
 
+export const NO_PROJECTS_MESSAGE =
+  "This course has no projects yet, so project preferences cannot be used."
+export const NO_PROJECT_PREFERENCES_MESSAGE =
+  "No student has chosen a project yet, so project preferences cannot be used."
+export const NO_RELATIONSHIPS_MESSAGE =
+  "No student has named friends or conflicts yet, so they cannot be used."
+
+/** true if the course has projects and at least one student chose a project */
+export function hasProjectPreferences(options: TeamGenerationOptions): boolean {
+  return !!options.project_preferences && options.project_preferences.num_students > 0
+}
+
+/** true if at least one student named a friend or a conflict */
+export function hasRelationships(options: TeamGenerationOptions): boolean {
+  const relationships = options.relationships
+  return !!relationships && relationships.num_friends + relationships.num_conflicts > 0
+}
+
+/** why project preferences cannot be used, or undefined if they can */
+export function projectPreferencesUnavailableReason(
+  options: TeamGenerationOptions,
+): string | undefined {
+  if (!options.project_preferences || options.project_preferences.projects.length === 0) {
+    return NO_PROJECTS_MESSAGE
+  }
+  if (!hasProjectPreferences(options)) {
+    return NO_PROJECT_PREFERENCES_MESSAGE
+  }
+  return undefined
+}
+
+function validateProjectPreferences(
+  options: TeamGenerationOptions,
+  distribution: TeamDistribution | null,
+  errors: CriterionErrors,
+) {
+  const unavailable = projectPreferencesUnavailableReason(options)
+  if (unavailable) {
+    errors.criterion = unavailable
+    return
+  }
+  const slots = options.project_preferences!.num_team_slots
+  if (distribution && distribution.totalTeams > slots) {
+    errors.criterion = `The projects offer only ${slots} team places, but ${distribution.totalTeams} teams are formed. Choose a larger team size.`
+  }
+}
+
+/**
+ * Note on the projects for the current team size, e.g. that the least wanted projects
+ * get no team. Undefined if there is nothing to say.
+ */
+export function describeProjectTeams(
+  options: TeamGenerationOptions,
+  distribution: TeamDistribution | null,
+): string | undefined {
+  const projectPreferences = options.project_preferences
+  if (!projectPreferences || !distribution) return undefined
+  const slots = projectPreferences.num_team_slots
+  if (distribution.totalTeams < slots) {
+    return `${distribution.totalTeams} teams for ${slots} project places: the projects the students want least get no team.`
+  }
+  if (distribution.totalTeams === slots) {
+    return "Every project place gets a team."
+  }
+  return undefined
+}
+
 export function isValid(errors: object): boolean {
   return Object.keys(errors).length === 0
 }
@@ -261,15 +359,27 @@ export function buildGenerateTeamsRequest(
   }
   return {
     ...teamSizes,
-    criteria: values.criteria.map((criterion) =>
-      criterion.type === "tokenism"
-        ? {
+    criteria: values.criteria.map((criterion) => {
+      switch (criterion.type) {
+      case "tokenism":
+        return {
           type: criterion.type,
           attribute: Number(criterion.attributeId),
           option: Number(criterion.optionId),
           min_count: Number(criterion.minCount),
         }
-        : { type: criterion.type, attribute: Number(criterion.attributeId) },),
+      case "social":
+        return {
+          type: criterion.type,
+          friend_behaviour: criterion.friendBehaviour,
+          enemy_behaviour: criterion.enemyBehaviour,
+        }
+      case "project_preferences":
+        return { type: criterion.type }
+      default:
+        return { type: criterion.type, attribute: Number(criterion.attributeId) }
+      }
+    }),
   }
 }
 

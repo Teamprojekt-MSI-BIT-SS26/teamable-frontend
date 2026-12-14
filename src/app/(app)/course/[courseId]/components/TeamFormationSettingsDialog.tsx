@@ -43,21 +43,28 @@ import { cn } from "@/lib/utils"
 import { useTeamGenerationOptions } from "@/hooks/use-team-generation-options"
 import {
   GenerateTeamsRequest,
+  RelationshipBehaviour,
   TeamFormationCriterionType,
-  TeamGenerationAttribute,
   TeamGenerationOptions,
 } from "@/_temp_types/teamGeneration"
 import {
   CriterionErrors,
   CriterionFormValue,
+  DEFAULT_RELATIONSHIP_BEHAVIOUR,
   DEFAULT_TEAM_SIZE,
   DEFAULT_TOKENISM_MIN_COUNT,
   MIN_TEAM_SIZE,
+  NO_RELATIONSHIPS_MESSAGE,
+  TeamDistribution,
   TeamFormationFormValues,
   buildGenerateTeamsRequest,
   computeTeamDistribution,
+  describeProjectTeams,
   describeTeamDistribution,
+  hasRelationships,
+  isAttributeCriterion,
   isValid,
+  projectPreferencesUnavailableReason,
   validateTeamFormationSettings,
 } from "@/lib/team-formation"
 
@@ -81,6 +88,51 @@ const CRITERION_TYPES: Record<
     description:
       "No student of the group is alone in a team: a team has none or at least the minimum number of them.",
   },
+  project_preferences: {
+    label: "Project preferences",
+    addLabel: "Project preferences",
+    description:
+      "Students get a project that is high on their list. The higher this criterion is in the list, the more the preferences count.",
+  },
+  social: {
+    label: "Friends & conflicts",
+    addLabel: "Friends & conflicts",
+    description:
+      "Take into account whom the students named as friends or as people they are in conflict with.",
+  },
+}
+
+const BEHAVIOURS: RelationshipBehaviour[] = ["enforce", "invert", "ignore"]
+
+const FRIEND_BEHAVIOURS: Record<RelationshipBehaviour, { label: string; description: string }> = {
+  enforce: {
+    label: "Keep together (enforce)",
+    description: "Friends are put into the same team.",
+  },
+  invert: {
+    label: "Separate (invert)",
+    description: "Friends are put into different teams, e.g. so that students meet new people.",
+  },
+  ignore: {
+    label: "Ignore",
+    description: "Friendships do not count.",
+  },
+}
+
+const CONFLICT_BEHAVIOURS: Record<RelationshipBehaviour, { label: string; description: string }> = {
+  enforce: {
+    label: "Keep apart (enforce)",
+    description: "Students in conflict are put into different teams.",
+  },
+  invert: {
+    label: "Put together (invert)",
+    description:
+      "Students in conflict are put into the same team, e.g. to practise resolving conflicts.",
+  },
+  ignore: {
+    label: "Ignore",
+    description: "Conflicts do not count.",
+  },
 }
 
 const INITIAL_VALUES: TeamFormationFormValues = {
@@ -95,6 +147,8 @@ const newCriterion = (type: TeamFormationCriterionType): CriterionFormValue => (
   attributeId: null,
   optionId: null,
   minCount: DEFAULT_TOKENISM_MIN_COUNT,
+  friendBehaviour: DEFAULT_RELATIONSHIP_BEHAVIOUR,
+  enemyBehaviour: DEFAULT_RELATIONSHIP_BEHAVIOUR,
 })
 
 export const TeamFormationSettingsDialog = ({
@@ -177,6 +231,7 @@ const TeamFormationSettingsForm = ({
     useSensor(PointerSensor),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
   )
+  const unavailableReasons = getUnavailableReasons(options)
 
   return (
     <Formik<TeamFormationFormValues>
@@ -257,14 +312,7 @@ const TeamFormationSettingsForm = ({
                 </p>
               </div>
 
-              {options.attributes.length === 0 ? (
-                <p className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
-                  This course has no student attributes yet, so no criteria can be
-                  selected. The teams will be formed <strong>randomly</strong>, only the
-                  team size is used. To use criteria, import grades from the LMS or
-                  create the test course (see documentation).
-                </p>
-              ) : values.criteria.length === 0 && (
+              {values.criteria.length === 0 && (
                 <p className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
                   No criteria selected: the teams will be formed <strong>randomly</strong>,
                   only the team size is used.
@@ -283,9 +331,15 @@ const TeamFormationSettingsForm = ({
                         criterion={criterion}
                         index={index}
                         count={values.criteria.length}
-                        attributes={options.attributes}
+                        options={options}
+                        distribution={distribution}
                         errors={Array.isArray(criteriaErrors) ? criteriaErrors[index] : undefined}
-                        showErrors={submitted || editedCriteria.has(criterion.key)}
+                        showErrors={
+                          submitted ||
+                          editedCriteria.has(criterion.key) ||
+                          // nothing to fill in, so problems (e.g. too few project places) show at once
+                          !isAttributeCriterion(criterion.type)
+                        }
                         onChange={(patch) => updateCriterion(index, patch)}
                         onMove={(to) => moveCriterion(index, to)}
                         onRemove={() =>
@@ -308,7 +362,13 @@ const TeamFormationSettingsForm = ({
                     type="button"
                     variant="outline"
                     size="sm"
-                    disabled={options.attributes.length === 0}
+                    disabled={
+                      !!unavailableReasons[type] ||
+                      // project preferences and friends & conflicts can be added once
+                      (!isAttributeCriterion(type) &&
+                        values.criteria.some((criterion) => criterion.type === type))
+                    }
+                    title={unavailableReasons[type]}
                     onClick={() => setCriteria([...values.criteria, newCriterion(type)])}
                   >
                     <Plus className="mr-1 h-4 w-4" />
@@ -316,6 +376,8 @@ const TeamFormationSettingsForm = ({
                   </Button>
                 ))}
               </div>
+
+              <MissingDataNotes reasons={unavailableReasons} />
             </section>
 
             <DialogFooter className="items-center gap-2">
@@ -342,7 +404,8 @@ const CriterionRow = ({
   criterion,
   index,
   count,
-  attributes,
+  options,
+  distribution,
   errors,
   showErrors,
   onChange,
@@ -352,7 +415,8 @@ const CriterionRow = ({
   criterion: CriterionFormValue;
   index: number;
   count: number;
-  attributes: TeamGenerationAttribute[];
+  options: TeamGenerationOptions;
+  distribution: TeamDistribution | null;
   errors?: CriterionErrors;
   showErrors: boolean;
   onChange: (patch: Partial<CriterionFormValue>) => void;
@@ -368,6 +432,7 @@ const CriterionRow = ({
     transition,
   }
   const info = CRITERION_TYPES[criterion.type]
+  const attributes = options.attributes
   const attribute = attributes.find((a) => a.id === criterion.attributeId)
   const error = (field: keyof CriterionErrors) => (showErrors ? errors?.[field] : undefined)
   const id = (field: string) => `${criterion.key}-${field}`
@@ -404,80 +469,90 @@ const CriterionRow = ({
             <span className="text-xs text-muted-foreground">{info.description}</span>
           </div>
 
-          <div className="grid gap-2 sm:grid-cols-3">
-            <div className="grid gap-1">
-              <Label htmlFor={id("attribute")} className="text-xs">Attribute</Label>
-              <Select
-                value={criterion.attributeId !== null ? String(criterion.attributeId) : ""}
-                onValueChange={(value) => onChange({ attributeId: Number(value), optionId: null })}
-              >
-                <SelectTrigger
-                  id={id("attribute")}
-                  className={cn(error("attributeId") && "border-red-500")}
-                  aria-invalid={!!error("attributeId")}
-                >
-                  <SelectValue placeholder="Select attribute..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {attributes.map((a) => (
-                    <SelectItem key={a.id} value={String(a.id)}>
-                      {a.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <FieldError message={error("attributeId")} />
-            </div>
+          {criterion.type === "project_preferences" && (
+            <ProjectPreferencesDetails options={options} distribution={distribution} />
+          )}
+          {criterion.type === "social" && (
+            <SocialDetails criterion={criterion} options={options} onChange={onChange} />
+          )}
+          <FieldError message={error("criterion")} />
 
-            {criterion.type === "tokenism" && (
-              <>
-                <div className="grid gap-1">
-                  <Label htmlFor={id("option")} className="text-xs">Group to protect</Label>
-                  <Select
-                    disabled={!attribute}
-                    value={criterion.optionId !== null ? String(criterion.optionId) : ""}
-                    onValueChange={(value) => onChange({ optionId: Number(value) })}
+          {isAttributeCriterion(criterion.type) && (
+            <div className="grid gap-2 sm:grid-cols-3">
+              <div className="grid gap-1">
+                <Label htmlFor={id("attribute")} className="text-xs">Attribute</Label>
+                <Select
+                  value={criterion.attributeId !== null ? String(criterion.attributeId) : ""}
+                  onValueChange={(value) => onChange({ attributeId: Number(value), optionId: null })}
+                >
+                  <SelectTrigger
+                    id={id("attribute")}
+                    className={cn(error("attributeId") && "border-red-500")}
+                    aria-invalid={!!error("attributeId")}
                   >
-                    <SelectTrigger
-                      id={id("option")}
-                      className={cn(error("optionId") && "border-red-500")}
-                      aria-invalid={!!error("optionId")}
+                    <SelectValue placeholder="Select attribute..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {attributes.map((a) => (
+                      <SelectItem key={a.id} value={String(a.id)}>
+                        {a.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <FieldError message={error("attributeId")} />
+              </div>
+
+              {criterion.type === "tokenism" && (
+                <>
+                  <div className="grid gap-1">
+                    <Label htmlFor={id("option")} className="text-xs">Group to protect</Label>
+                    <Select
+                      disabled={!attribute}
+                      value={criterion.optionId !== null ? String(criterion.optionId) : ""}
+                      onValueChange={(value) => onChange({ optionId: Number(value) })}
                     >
-                      <SelectValue placeholder="Select value..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {attribute?.options.map((option) => (
-                        <SelectItem key={option.id} value={String(option.id)}>
-                          {option.label} ({option.num_students} students)
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FieldError message={error("optionId")} />
-                </div>
-                <div className="grid gap-1">
-                  <Label htmlFor={id("minCount")} className="text-xs">
+                      <SelectTrigger
+                        id={id("option")}
+                        className={cn(error("optionId") && "border-red-500")}
+                        aria-invalid={!!error("optionId")}
+                      >
+                        <SelectValue placeholder="Select value..." />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {attribute?.options.map((option) => (
+                          <SelectItem key={option.id} value={String(option.id)}>
+                            {option.label} ({option.num_students} students)
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FieldError message={error("optionId")} />
+                  </div>
+                  <div className="grid gap-1">
+                    <Label htmlFor={id("minCount")} className="text-xs">
                     At least per team
-                  </Label>
-                  <Input
-                    id={id("minCount")}
-                    type="number"
-                    min={2}
-                    step={1}
-                    className={cn(error("minCount") && "border-red-500")}
-                    aria-invalid={!!error("minCount")}
-                    value={criterion.minCount}
-                    onChange={(event) =>
-                      onChange({
-                        minCount: event.target.value === "" ? "" : Number(event.target.value),
-                      })
-                    }
-                  />
-                  <FieldError message={error("minCount")} />
-                </div>
-              </>
-            )}
-          </div>
+                    </Label>
+                    <Input
+                      id={id("minCount")}
+                      type="number"
+                      min={2}
+                      step={1}
+                      className={cn(error("minCount") && "border-red-500")}
+                      aria-invalid={!!error("minCount")}
+                      value={criterion.minCount}
+                      onChange={(event) =>
+                        onChange({
+                          minCount: event.target.value === "" ? "" : Number(event.target.value),
+                        })
+                      }
+                    />
+                    <FieldError message={error("minCount")} />
+                  </div>
+                </>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="flex flex-col">
@@ -521,3 +596,149 @@ const CriterionRow = ({
 
 const FieldError = ({ message }: { message?: string }) =>
   message ? <p className="text-xs text-red-500">{message}</p> : null
+
+/** why a criterion cannot be added to the list, per type; undefined if it can */
+const getUnavailableReasons = (
+  options: TeamGenerationOptions,
+): Partial<Record<TeamFormationCriterionType, string>> => {
+  const noAttributes =
+    options.attributes.length === 0
+      ? "This course has no student attributes yet, so attributes cannot be distributed, clustered or protected. Import grades from the LMS or create the test course (see documentation)."
+      : undefined
+  return {
+    distribute: noAttributes,
+    cluster: noAttributes,
+    tokenism: noAttributes,
+    project_preferences: projectPreferencesUnavailableReason(options),
+    social: hasRelationships(options) ? undefined : NO_RELATIONSHIPS_MESSAGE,
+  }
+}
+
+/** explains below the buttons why some criteria cannot be added (each reason once) */
+const MissingDataNotes = ({
+  reasons,
+}: {
+  reasons: Partial<Record<TeamFormationCriterionType, string>>;
+}) => {
+  const messages = Array.from(
+    new Set(Object.values(reasons).filter((reason): reason is string => !!reason)),
+  )
+  if (messages.length === 0) return null
+  return (
+    <ul className="grid gap-1 rounded-md border border-dashed p-3 text-sm text-muted-foreground">
+      {messages.map((message) => (
+        <li key={message}>{message}</li>
+      ))}
+      <li>Team generation still works with the other settings.</li>
+    </ul>
+  )
+}
+
+const ProjectPreferencesDetails = ({
+  options,
+  distribution,
+}: {
+  options: TeamGenerationOptions;
+  distribution: TeamDistribution | null;
+}) => {
+  const projectPreferences = options.project_preferences
+  if (!projectPreferences) return null
+  const note = describeProjectTeams(options, distribution)
+  return (
+    <div className="grid gap-1 text-sm">
+      <p className="text-muted-foreground">
+        {projectPreferences.num_students} of {options.num_students} students ranked up to{" "}
+        {projectPreferences.max_choices} projects. Each team works on one project.
+      </p>
+      <ul className="flex flex-wrap gap-1" aria-label="Projects">
+        {projectPreferences.projects.map((project) => (
+          <li key={project.id}>
+            <Badge variant="outline" className="font-normal">
+              {project.name} · {project.number_of_teams}{" "}
+              {project.number_of_teams === 1 ? "team" : "teams"} ·{" "}
+              {project.num_first_choices} first choices
+            </Badge>
+          </li>
+        ))}
+      </ul>
+      {note && <p className="text-xs text-muted-foreground">{note}</p>}
+    </div>
+  )
+}
+
+const SocialDetails = ({
+  criterion,
+  options,
+  onChange,
+}: {
+  criterion: CriterionFormValue;
+  options: TeamGenerationOptions;
+  onChange: (patch: Partial<CriterionFormValue>) => void;
+}) => {
+  const relationships = options.relationships
+  const id = (field: string) => `${criterion.key}-${field}`
+  return (
+    <div className="grid gap-2">
+      {relationships && (
+        <p className="text-sm text-muted-foreground">
+          {relationships.num_students} students named {relationships.num_friends}{" "}
+          {relationships.num_friends === 1 ? "friend" : "friends"} and{" "}
+          {relationships.num_conflicts}{" "}
+          {relationships.num_conflicts === 1 ? "conflict" : "conflicts"}.
+        </p>
+      )}
+      <div className="grid gap-2 sm:grid-cols-2">
+        <BehaviourSelect
+          id={id("friends")}
+          label="Friends"
+          value={criterion.friendBehaviour}
+          choices={FRIEND_BEHAVIOURS}
+          onChange={(friendBehaviour) => onChange({ friendBehaviour })}
+        />
+        <BehaviourSelect
+          id={id("conflicts")}
+          label="Conflicts"
+          value={criterion.enemyBehaviour}
+          choices={CONFLICT_BEHAVIOURS}
+          onChange={(enemyBehaviour) => onChange({ enemyBehaviour })}
+        />
+      </div>
+      {criterion.friendBehaviour === "ignore" && criterion.enemyBehaviour === "ignore" && (
+        <p className="text-xs text-muted-foreground">
+          Friends and conflicts are both ignored, so they do not influence the teams at all.
+        </p>
+      )}
+    </div>
+  )
+}
+
+const BehaviourSelect = ({
+  id,
+  label,
+  value,
+  choices,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: RelationshipBehaviour;
+  choices: Record<RelationshipBehaviour, { label: string; description: string }>;
+  onChange: (value: RelationshipBehaviour) => void;
+}) => (
+  <div className="grid gap-1">
+    <Label htmlFor={id} className="text-xs">{label}</Label>
+    <Select value={value} onValueChange={(next) => onChange(next as RelationshipBehaviour)}>
+      <SelectTrigger id={id}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {BEHAVIOURS.map((behaviour) => (
+          <SelectItem key={behaviour} value={behaviour}>
+            {choices[behaviour].label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+    <p className="text-xs text-muted-foreground">{choices[value].description}</p>
+  </div>
+)

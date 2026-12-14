@@ -3,9 +3,15 @@ import {
   buildGenerateTeamsRequest,
   computeTeamDistribution,
   CriterionFormValue,
+  describeProjectTeams,
   describeTeamDistribution,
   formatBackendError,
+  hasRelationships,
   isValid,
+  NO_PROJECT_PREFERENCES_MESSAGE,
+  NO_PROJECTS_MESSAGE,
+  NO_RELATIONSHIPS_MESSAGE,
+  projectPreferencesUnavailableReason,
   TeamFormationFormValues,
   validateTeamFormationSettings,
 } from "../src/lib/team-formation"
@@ -67,6 +73,8 @@ const criterion = (
   attributeId,
   optionId: null,
   minCount: 2,
+  friendBehaviour: "enforce",
+  enemyBehaviour: "enforce",
   ...extra,
 })
 
@@ -264,6 +272,123 @@ describe("buildGenerateTeamsRequest without criteria", () => {
       max_team_size: 4,
       total_teams: 7,
       algorithm_type: "random",
+    })
+  })
+})
+
+// like the test course of the backend: 5 projects with 8 team places, 9 pairs
+const WITH_PROJECTS_AND_RELATIONSHIPS: TeamGenerationOptions = {
+  ...OPTIONS,
+  project_preferences: {
+    max_choices: 3,
+    num_students: 24,
+    num_team_slots: 8,
+    projects: [
+      { id: 101, name: "Web app", number_of_teams: 2, num_first_choices: 8 },
+      { id: 102, name: "Data analysis", number_of_teams: 2, num_first_choices: 6 },
+      { id: 103, name: "Mobile app", number_of_teams: 1, num_first_choices: 5 },
+      { id: 104, name: "Game", number_of_teams: 1, num_first_choices: 3 },
+      { id: 105, name: "Chatbot", number_of_teams: 2, num_first_choices: 2 },
+    ],
+  },
+  relationships: { num_friends: 12, num_conflicts: 6, num_students: 18 },
+}
+
+const criteriaErrors = (
+  teamSize: number,
+  criteria: CriterionFormValue[],
+  options: TeamGenerationOptions = WITH_PROJECTS_AND_RELATIONSHIPS,
+) => {
+  const errors = validateTeamFormationSettings(values(teamSize, criteria), options)
+  return Array.isArray(errors.criteria) ? errors.criteria : undefined
+}
+
+describe("project preferences and friends & conflicts", () => {
+  it("accepts them together with attribute criteria", () => {
+    expect(
+      criteriaErrors(4, [
+        criterion("social", null, { friendBehaviour: "invert", enemyBehaviour: "ignore" }),
+        criterion("project_preferences", null),
+        criterion("distribute", 1),
+      ]),
+    ).toBeUndefined()
+  })
+
+  it("rejects them twice", () => {
+    expect(criteriaErrors(4, [criterion("social", null), criterion("social", null)])).toEqual([
+      undefined,
+      { criterion: "This criterion is already in the list." },
+    ])
+  })
+
+  it("explains when the course has no projects or no preferences", () => {
+    expect(
+      criteriaErrors(4, [criterion("project_preferences", null)], OPTIONS)?.[0]?.criterion,
+    ).toBe(NO_PROJECTS_MESSAGE)
+    const noPreferences = {
+      ...WITH_PROJECTS_AND_RELATIONSHIPS,
+      project_preferences: {
+        ...WITH_PROJECTS_AND_RELATIONSHIPS.project_preferences!,
+        num_students: 0,
+      },
+    }
+    expect(
+      criteriaErrors(4, [criterion("project_preferences", null)], noPreferences)?.[0]?.criterion,
+    ).toBe(NO_PROJECT_PREFERENCES_MESSAGE)
+    expect(projectPreferencesUnavailableReason(WITH_PROJECTS_AND_RELATIONSHIPS)).toBeUndefined()
+  })
+
+  it("explains when nobody named friends or conflicts", () => {
+    const noRelationships = {
+      ...WITH_PROJECTS_AND_RELATIONSHIPS,
+      relationships: { num_friends: 0, num_conflicts: 0, num_students: 0 },
+    }
+    expect(hasRelationships(noRelationships)).toBe(false)
+    expect(hasRelationships(OPTIONS)).toBe(false)
+    expect(hasRelationships(WITH_PROJECTS_AND_RELATIONSHIPS)).toBe(true)
+    expect(criteriaErrors(4, [criterion("social", null)], noRelationships)?.[0]?.criterion).toBe(
+      NO_RELATIONSHIPS_MESSAGE,
+    )
+  })
+
+  it("rejects more teams than project places", () => {
+    // 24 students in teams of 2 -> 12 teams, but only 8 project places
+    expect(criteriaErrors(2, [criterion("project_preferences", null)])?.[0]?.criterion).toMatch(
+      "only 8 team places, but 12 teams",
+    )
+    // teams of 3 -> 8 teams: every place is used
+    expect(criteriaErrors(3, [criterion("project_preferences", null)])).toBeUndefined()
+  })
+
+  it("describes which project places get a team", () => {
+    const describe = (teamSize: number) =>
+      describeProjectTeams(
+        WITH_PROJECTS_AND_RELATIONSHIPS,
+        computeTeamDistribution(24, teamSize),
+      )
+    expect(describe(4)).toMatch("6 teams for 8 project places")
+    expect(describe(3)).toBe("Every project place gets a team.")
+    expect(describeProjectTeams(OPTIONS, computeTeamDistribution(24, 4))).toBeUndefined()
+  })
+
+  it("sends them without an attribute, with the switches", () => {
+    const request = buildGenerateTeamsRequest(
+      values(4, [
+        criterion("project_preferences", null),
+        criterion("social", null, { friendBehaviour: "invert", enemyBehaviour: "ignore" }),
+        criterion("distribute", 1),
+      ]),
+      24,
+    )
+    expect(request).toEqual({
+      min_team_size: 4,
+      max_team_size: 4,
+      total_teams: 6,
+      criteria: [
+        { type: "project_preferences" },
+        { type: "social", friend_behaviour: "invert", enemy_behaviour: "ignore" },
+        { type: "distribute", attribute: 1 },
+      ],
     })
   })
 })
