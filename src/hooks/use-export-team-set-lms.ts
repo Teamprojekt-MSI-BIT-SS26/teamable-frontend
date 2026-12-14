@@ -8,7 +8,14 @@ interface ExportTeamSetLmsArgs {
   teamSet: number;
 }
 
-export const useExportTeamSetLms = () => {
+// error codes of the backend when the Moodle token has to be (re-)entered
+const MOODLE_TOKEN_ERRORS = ["moodle_token_missing", "moodle_token_invalid"]
+
+export const useExportTeamSetLms = ({
+  onTokenRequired,
+}: {
+  onTokenRequired?: (code: string, message: string) => void;
+} = {}) => {
   const { toast } = useToast()
   const { courseId, lms } = useCourse()
   const mutation = useMutation<void, any, ExportTeamSetLmsArgs>({
@@ -24,12 +31,16 @@ export const useExportTeamSetLms = () => {
         title: `Exported team set to ${lms.name}`,
       })
     },
-    onError: () => {
+    onError: (error) => {
+      if (onTokenRequired && MOODLE_TOKEN_ERRORS.includes(error?.code)) {
+        onTokenRequired(error.code, error.error)
+        return
+      }
       toast({
         variant: "destructive",
         title: `Unable to export team set to ${lms.name}`,
         description:
-          getRelaunchHint(lms),
+          typeof error?.error === "string" ? error.error : getRelaunchHint(lms),
       })
     },
   })

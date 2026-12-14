@@ -29,7 +29,7 @@ const LMS_CONFIGS: Record<LmsType, LmsConfig> = {
       importStudents: true,
       importGradebook: false,
       optInQuiz: false,
-      exportTeams: false,
+      exportTeams: true,
     },
   },
 }
