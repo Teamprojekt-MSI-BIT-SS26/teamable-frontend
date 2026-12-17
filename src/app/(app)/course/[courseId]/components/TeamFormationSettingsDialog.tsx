@@ -1,6 +1,6 @@
 "use client"
 
-import React, { useState } from "react"
+import React, { useEffect, useRef, useState } from "react"
 import { Form, Formik, FormikErrors } from "formik"
 import {
   DndContext,
@@ -160,10 +160,21 @@ export const TeamFormationSettingsDialog = ({
   open: boolean;
   setOpen: (open: boolean) => void;
   isPending: boolean;
-  onSubmit: (request: GenerateTeamsRequest) => Promise<void>;
+  /**
+   * isOpen tells after the generation whether the dialog is still open. It can be
+   * closed while the teams are generated, then the page should not navigate away.
+   */
+  onSubmit: (
+    request: GenerateTeamsRequest,
+    dialog: { isOpen: () => boolean },
+  ) => Promise<void>;
 }) => {
   const { data: options, isPending: isLoading, isError } =
     useTeamGenerationOptions({ enabled: open })
+  const openRef = useRef(open)
+  useEffect(() => {
+    openRef.current = open
+  }, [open])
   // keep the last settings, so the teacher can adjust them after generating teams
   const [lastValues, setLastValues] =
     useState<TeamFormationFormValues>(INITIAL_VALUES)
@@ -172,7 +183,12 @@ export const TeamFormationSettingsDialog = ({
     !!options && typeof options.num_students === "number" && Array.isArray(options.attributes)
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      // also while the teams are generated: the generation goes on without the dialog,
+      // useGenerateTeams shows the result
+      onOpenChange={setOpen}
+    >
       <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Team formation settings</DialogTitle>
@@ -196,7 +212,9 @@ export const TeamFormationSettingsDialog = ({
             onSubmit={async (values) => {
               setLastValues(values)
               try {
-                await onSubmit(buildGenerateTeamsRequest(values, options.num_students))
+                await onSubmit(buildGenerateTeamsRequest(values, options.num_students), {
+                  isOpen: () => openRef.current,
+                })
                 setOpen(false)
               } catch {
                 // the error toast is shown by useGenerateTeams; keep the dialog open
@@ -272,113 +290,119 @@ const TeamFormationSettingsForm = ({
 
         return (
           <Form className="grid gap-6">
-            <section className="grid gap-2">
-              <Label htmlFor="teamSize">Team size</Label>
-              <Input
-                id="teamSize"
-                name="teamSize"
-                type="number"
-                min={MIN_TEAM_SIZE}
-                max={options.num_students || undefined}
-                step={1}
-                className={cn("w-32", showTeamSizeError && "border-red-500")}
-                aria-invalid={showTeamSizeError}
-                value={values.teamSize}
-                onChange={(event) =>
-                  setFieldValue(
-                    "teamSize",
-                    event.target.value === "" ? "" : Number(event.target.value),
-                  )
-                }
-                onBlur={() => setFieldTouched("teamSize", true)}
-              />
-              {showTeamSizeError ? (
-                <FieldError message={errors.teamSize} />
-              ) : (
-                <p className="text-sm text-muted-foreground">
-                  {options.num_students} students
-                  {distribution && ` → ${describeTeamDistribution(distribution)}`}
-                </p>
-              )}
-            </section>
+            {/* the settings were sent with the request: changing them now would have no effect */}
+            <fieldset
+              disabled={isPending}
+              className={cn("grid min-w-0 gap-6", isPending && "pointer-events-none")}
+            >
+              <section className="grid gap-2">
+                <Label htmlFor="teamSize">Team size</Label>
+                <Input
+                  id="teamSize"
+                  name="teamSize"
+                  type="number"
+                  min={MIN_TEAM_SIZE}
+                  max={options.num_students || undefined}
+                  step={1}
+                  className={cn("w-32", showTeamSizeError && "border-red-500")}
+                  aria-invalid={showTeamSizeError}
+                  value={values.teamSize}
+                  onChange={(event) =>
+                    setFieldValue(
+                      "teamSize",
+                      event.target.value === "" ? "" : Number(event.target.value),
+                    )
+                  }
+                  onBlur={() => setFieldTouched("teamSize", true)}
+                />
+                {showTeamSizeError ? (
+                  <FieldError message={errors.teamSize} />
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    {options.num_students} students
+                    {distribution && ` → ${describeTeamDistribution(distribution)}`}
+                  </p>
+                )}
+              </section>
 
-            <section className="grid gap-2">
-              <div>
-                <Label>Criteria</Label>
-                <p className="text-sm text-muted-foreground">
+              <section className="grid gap-2">
+                <div>
+                  <Label>Criteria</Label>
+                  <p className="text-sm text-muted-foreground">
                   Drag the criteria (or use the arrows) to order them. The first
                   criterion is the most important: if criteria conflict, the
                   higher one wins.
-                </p>
-              </div>
+                  </p>
+                </div>
 
-              {values.criteria.length === 0 && (
-                <p className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
+                {values.criteria.length === 0 && (
+                  <p className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
                   No criteria selected: the teams will be formed <strong>randomly</strong>,
                   only the team size is used.
-                </p>
-              )}
+                  </p>
+                )}
 
-              <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-                <SortableContext
-                  items={values.criteria.map((criterion) => criterion.key)}
-                  strategy={verticalListSortingStrategy}
-                >
-                  <ol className="grid gap-2">
-                    {values.criteria.map((criterion, index) => (
-                      <CriterionRow
-                        key={criterion.key}
-                        criterion={criterion}
-                        index={index}
-                        count={values.criteria.length}
-                        options={options}
-                        distribution={distribution}
-                        errors={Array.isArray(criteriaErrors) ? criteriaErrors[index] : undefined}
-                        showErrors={
-                          submitted ||
+                <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+                  <SortableContext
+                    items={values.criteria.map((criterion) => criterion.key)}
+                    strategy={verticalListSortingStrategy}
+                  >
+                    <ol className="grid gap-2">
+                      {values.criteria.map((criterion, index) => (
+                        <CriterionRow
+                          key={criterion.key}
+                          criterion={criterion}
+                          index={index}
+                          count={values.criteria.length}
+                          options={options}
+                          distribution={distribution}
+                          errors={Array.isArray(criteriaErrors) ? criteriaErrors[index] : undefined}
+                          showErrors={
+                            submitted ||
                           editedCriteria.has(criterion.key) ||
                           // nothing to fill in, so problems (e.g. too few project places) show at once
                           !isAttributeCriterion(criterion.type)
-                        }
-                        onChange={(patch) => updateCriterion(index, patch)}
-                        onMove={(to) => moveCriterion(index, to)}
-                        onRemove={() =>
-                          setCriteria(values.criteria.filter((_, i) => i !== index))
-                        }
-                      />
-                    ))}
-                  </ol>
-                </SortableContext>
-              </DndContext>
+                          }
+                          onChange={(patch) => updateCriterion(index, patch)}
+                          onMove={(to) => moveCriterion(index, to)}
+                          onRemove={() =>
+                            setCriteria(values.criteria.filter((_, i) => i !== index))
+                          }
+                        />
+                      ))}
+                    </ol>
+                  </SortableContext>
+                </DndContext>
 
-              {typeof criteriaErrors === "string" && submitted && (
-                <FieldError message={criteriaErrors} />
-              )}
+                {typeof criteriaErrors === "string" && submitted && (
+                  <FieldError message={criteriaErrors} />
+                )}
 
-              <div className="flex flex-wrap gap-2">
-                {(Object.keys(CRITERION_TYPES) as TeamFormationCriterionType[]).map((type) => (
-                  <Button
-                    key={type}
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={
-                      !!unavailableReasons[type] ||
+                <div className="flex flex-wrap gap-2">
+                  {(Object.keys(CRITERION_TYPES) as TeamFormationCriterionType[]).map((type) => (
+                    <Button
+                      key={type}
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={
+                        !!unavailableReasons[type] ||
                       // project preferences and friends & conflicts can be added once
                       (!isAttributeCriterion(type) &&
                         values.criteria.some((criterion) => criterion.type === type))
-                    }
-                    title={unavailableReasons[type]}
-                    onClick={() => setCriteria([...values.criteria, newCriterion(type)])}
-                  >
-                    <Plus className="mr-1 h-4 w-4" />
-                    {CRITERION_TYPES[type].addLabel}
-                  </Button>
-                ))}
-              </div>
+                      }
+                      title={unavailableReasons[type]}
+                      onClick={() => setCriteria([...values.criteria, newCriterion(type)])}
+                    >
+                      <Plus className="mr-1 h-4 w-4" />
+                      {CRITERION_TYPES[type].addLabel}
+                    </Button>
+                  ))}
+                </div>
 
-              <MissingDataNotes reasons={unavailableReasons} />
-            </section>
+                <MissingDataNotes reasons={unavailableReasons} />
+              </section>
+            </fieldset>
 
             <DialogFooter className="items-center gap-2">
               {submitted && !isValid(errors) && (
@@ -386,7 +410,14 @@ const TeamFormationSettingsForm = ({
                   Please fix the highlighted settings.
                 </p>
               )}
-              <Button type="button" variant="outline" onClick={onCancel}>
+              {/* stays in the DOM, so that screen readers announce the text */}
+              <p role="status" aria-live="polite" className="text-sm text-muted-foreground sm:mr-auto">
+                {isPending &&
+                  "Generating teams. This can take a few minutes. You can close this window in the meantime."}
+              </p>
+              {/* the backend cannot stop a running team generation yet, so "Cancel" must
+                  not suggest it. Closing the dialog does not stop it either */}
+              <Button type="button" variant="outline" onClick={onCancel} disabled={isPending}>
                 Cancel
               </Button>
               <Button type="submit" loading={isPending || isSubmitting}>
