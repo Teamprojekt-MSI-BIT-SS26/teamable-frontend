@@ -29,6 +29,8 @@ const Navbar = () => {
   const { logoutSync } = useLogout()
   const { courseId, courseName } = useCourse()
 
+  // The menu links use next/link: a full page load would reset the app state, e.g. the
+  // lock that prevents starting the team generation twice.
   return (
     <NavigationMenu className="container my-4 mx-0 min-w-full flex justify-between gap-4 sticky">
       <div className="flex gap-2 items-center">
@@ -45,23 +47,14 @@ const Navbar = () => {
             <HamburgerMenuIcon className="w-6 h-6"/>
           </DropdownMenuTrigger>
           <DropdownMenuContent className="flex flex-col">
-            <NavigationMenuLink
-              href={`/course/${courseId}/setup`}
-              className={navigationMenuTriggerStyle()}
-            >
-                  Onboarding
+            <NavigationMenuLink asChild className={navigationMenuTriggerStyle()}>
+              <Link href={`/course/${courseId}/setup`}>Onboarding</Link>
             </NavigationMenuLink>
-            <NavigationMenuLink
-              href={`/course/${courseId}/students`}
-              className={navigationMenuTriggerStyle()}
-            >
-                  Students
+            <NavigationMenuLink asChild className={navigationMenuTriggerStyle()}>
+              <Link href={`/course/${courseId}/students`}>Students</Link>
             </NavigationMenuLink>
-            <NavigationMenuLink
-              href={`/course/${courseId}/team-sets`}
-              className={navigationMenuTriggerStyle()}
-            >
-                  Manage Teams
+            <NavigationMenuLink asChild className={navigationMenuTriggerStyle()}>
+              <Link href={`/course/${courseId}/team-sets`}>Manage Teams</Link>
             </NavigationMenuLink>
             <DropdownMenuSeparator />
             <DropdownMenuItem
@@ -77,27 +70,18 @@ const Navbar = () => {
       <div className="flex gap-2 hidden md:flex">
         <NavigationMenuList className="flex justify-between">
           <NavigationMenuItem>
-            <NavigationMenuLink
-              href={`/course/${courseId}/setup`}
-              className={navigationMenuTriggerStyle()}
-            >
-              Onboarding
+            <NavigationMenuLink asChild className={navigationMenuTriggerStyle()}>
+              <Link href={`/course/${courseId}/setup`}>Onboarding</Link>
             </NavigationMenuLink>
           </NavigationMenuItem>
           <NavigationMenuItem>
-            <NavigationMenuLink
-              href={`/course/${courseId}/students`}
-              className={navigationMenuTriggerStyle()}
-            >
-              Students
+            <NavigationMenuLink asChild className={navigationMenuTriggerStyle()}>
+              <Link href={`/course/${courseId}/students`}>Students</Link>
             </NavigationMenuLink>
           </NavigationMenuItem>
           <NavigationMenuItem>
-            <NavigationMenuLink
-              href={`/course/${courseId}/team-sets`}
-              className={navigationMenuTriggerStyle()}
-            >
-              Manage Teams
+            <NavigationMenuLink asChild className={navigationMenuTriggerStyle()}>
+              <Link href={`/course/${courseId}/team-sets`}>Manage Teams</Link>
             </NavigationMenuLink>
           </NavigationMenuItem>
         </NavigationMenuList>

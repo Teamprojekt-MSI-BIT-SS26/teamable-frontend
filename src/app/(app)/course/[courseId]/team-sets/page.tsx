@@ -13,7 +13,7 @@ import { TeamFormationSettingsDialog } from "@/app/(app)/course/[courseId]/compo
 
 export default function TeamSetListPage() {
   const { courseId } = useCourse()
-  const { data, refetch } = useListTeamSets()
+  const { data } = useListTeamSets()
   const router = useRouter()
 
   const { generateTeamsAsync, isPending } = useGenerateTeams()
@@ -56,9 +56,13 @@ export default function TeamSetListPage() {
         open={teamFormationDialogOpen}
         setOpen={setTeamFormationDialogOpen}
         isPending={isPending}
-        onSubmit={async (settings) => {
-          await generateTeamsAsync(settings)
-          void refetch()
+        onSubmit={async (settings, dialog) => {
+          // the lists are reloaded by useGenerateTeams
+          const { team_set_id } = await generateTeamsAsync(settings)
+          // closed during the generation: only the toast links to the new team set
+          if (!dialog.isOpen()) return
+          setTeamFormationDialogOpen(false)
+          router.push(`/course/${courseId}/team-sets/${team_set_id}`)
         }}
       />
     </PageView>
