@@ -8,7 +8,7 @@ export namespace InputErrorMessage {
 
 export const InputErrorMessage = ({ id, name }: InputErrorMessage.Props) => {
   return (
-    <div className="text-red-500 text-xs">
+    <div className="text-destructive text-xs">
       <ErrorMessage id={id} name={name} />
     </div>
   )

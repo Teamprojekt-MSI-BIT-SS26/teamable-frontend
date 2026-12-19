@@ -1,6 +1,5 @@
 import { OnboardingProgress } from "@/_temp_types/onboarding"
 import { useCourse } from "@/app/(app)/course/[courseId]/(hooks)/useCourse"
-import { getUnavailableHint } from "@/lib/lms"
 import { TeamFormationSettingsDialog } from "@/app/(app)/course/[courseId]/components/TeamFormationSettingsDialog"
 import { GenerateOptInQuiz } from "@/app/(app)/course/[courseId]/setup/(components)/GenerateOptInQuiz"
 import { StepDefinition } from "@/app/(app)/course/[courseId]/setup/(components)/SetupStepDetailCard"
@@ -14,12 +13,14 @@ import { ReactNode, useState } from "react"
 interface UseSetupStepsReturnType {
   steps: NonEmptyArray<StepDefinition>;
   isLoading: boolean;
+  error: unknown;
+  refetch: () => void;
   onboardingProgress?: OnboardingProgress;
   addedComponents: ReactNode;
 }
 
 export const useSetupSteps = (): UseSetupStepsReturnType => {
-  const { data, isLoading, refetch } = useOnboardingProgress()
+  const { data, isLoading, error, refetch } = useOnboardingProgress()
   const { lms } = useCourse()
 
   const {
@@ -42,6 +43,8 @@ export const useSetupSteps = (): UseSetupStepsReturnType => {
         (step) => BASE_STEPS[step],
       ) as NonEmptyArray<StepDefinition>,
       isLoading,
+      error,
+      refetch,
       onboardingProgress: data,
       addedComponents: null,
     }
@@ -56,16 +59,17 @@ export const useSetupSteps = (): UseSetupStepsReturnType => {
       },
       loading: importStudentsFromLmsPending,
     },
-    STUDENT_DATA: {
-      content: "Import gradebook data",
-      onClick: async () => {
-        await importGradebookDataAsync()
-        await refetch()
+    // without gradebook import there is nothing to do in this step, so no button
+    ...(lms.features.importGradebook && {
+      STUDENT_DATA: {
+        content: "Import gradebook data",
+        onClick: async () => {
+          await importGradebookDataAsync()
+          await refetch()
+        },
+        loading: importStudentGradebookDataPending,
       },
-      loading: importStudentGradebookDataPending,
-      disabled: !lms.features.importGradebook,
-      disabledReason: getUnavailableHint(lms),
-    },
+    }),
     GENERATE_TEAMS: {
       content: "Generate teams",
       onClick: async () => {
@@ -75,7 +79,7 @@ export const useSetupSteps = (): UseSetupStepsReturnType => {
     },
   }
 
-  const currentStep = getCurrentStep(data)
+  const currentStep = getCurrentStep(data, lms.features.importGradebook)
   const steps = ORDERED_STEPS.map((step) => {
     return {
       ...(BASE_STEPS[step] as StepDefinition),
@@ -100,42 +104,41 @@ export const useSetupSteps = (): UseSetupStepsReturnType => {
   return {
     steps: steps as NonEmptyArray<StepDefinition>,
     isLoading,
+    error,
+    refetch,
     onboardingProgress: data,
     addedComponents,
   }
 }
 
-function getCurrentStep(data: OnboardingProgress): StepKey | null {
+function getCurrentStep(
+  data: OnboardingProgress,
+  canImportGradebook: boolean,
+): StepKey | null {
   if (data.has_team_set) return null
-  if (data.has_attribute_responses && !data.has_team_set)
-    return STEP.GENERATE_TEAMS
-  if (data.has_students && !data.has_attribute_responses)
-    return STEP.STUDENT_DATA
   if (!data.has_students) return STEP.IMPORT_STUDENTS
-  return STEP.IMPORT_STUDENTS
+  // the student data step is optional: skip it if it can't be done in this LMS
+  if (!data.has_attribute_responses && canImportGradebook)
+    return STEP.STUDENT_DATA
+  return STEP.GENERATE_TEAMS
 }
 
 const STEP_COMPLETED: Record<StepKey, (data: OnboardingProgress) => boolean> = {
   IMPORT_STUDENTS: (data) => data.has_students,
-  STUDENT_PROFILES: (data) => data.has_attribute,
   STUDENT_DATA: (data) => data.has_attribute_responses,
-  PROJECT_SETUP: (data) => false,
   GENERATE_TEAMS: (data) => data.has_team_set,
 }
 
+// "Define student profile" and "Project setup" are hidden until they are built
 const STEP = {
   IMPORT_STUDENTS: "IMPORT_STUDENTS",
-  STUDENT_PROFILES: "STUDENT_PROFILES",
   STUDENT_DATA: "STUDENT_DATA",
-  PROJECT_SETUP: "PROJECT_SETUP",
   GENERATE_TEAMS: "GENERATE_TEAMS",
 } as const
 
 const ORDERED_STEPS: StepKey[] = [
   STEP.IMPORT_STUDENTS,
-  STEP.STUDENT_PROFILES,
   STEP.STUDENT_DATA,
-  STEP.PROJECT_SETUP,
   STEP.GENERATE_TEAMS,
 ]
 
@@ -147,25 +150,19 @@ const ImportStudentsComponent = () => {
   return (
     <div className="flex flex-col gap-4 max-w-[55ch]">
       <p className="leading-relaxed">
-        Import all students from your connected course in {lms.name} into
-        Teamable.
+        Import all students of your {lms.name} course into Teamable. You can
+        import again at any time, for example when new students join the
+        course.
       </p>
-      {lms.features.optInQuiz ? (
-        <p className="leading-relaxed">
-          If you wish for students to opt-in to being imported into Teamable,
-          you can do so by creating a quiz in {lms.name} here. Only students
-          who respond affirmatively to this will be imported.
-        </p>
-      ) : (
-        <p className="leading-relaxed text-muted-foreground">
-          Opt-in quizzes are not yet available for courses in {lms.name}.
-        </p>
-      )}
-      {!isLoading && !data?.has_students && (
-        <GenerateOptInQuiz
-          disabled={!lms.features.optInQuiz}
-          disabledReason={getUnavailableHint(lms)}
-        />
+      {lms.features.optInQuiz && (
+        <>
+          <p className="leading-relaxed">
+            Optional: if students should agree before they are imported, create
+            an opt-in quiz in {lms.name}. Only students who answer
+            &ldquo;yes&rdquo; will be imported.
+          </p>
+          {!isLoading && !data?.has_students && <GenerateOptInQuiz />}
+        </>
       )}
     </div>
   )
@@ -176,18 +173,19 @@ const StudentDataComponent = () => {
   return (
     <div className="flex flex-col gap-4 max-w-[55ch]">
       <p className="leading-relaxed">
-        Gather student data for each attribute in the student profile.
+        Optional: add information about your students that Teamable can use
+        as criteria when forming teams.
       </p>
       {lms.features.importGradebook ? (
         <p className="leading-relaxed">
-          Import gradebook data from {lms.name} for each student. This will be
-          processed into values indicating the relative performance of each
-          student.
+          Import the grades of each student from the {lms.name} gradebook.
+          Teamable turns them into values that show how each student performs
+          relative to the others.
         </p>
       ) : (
-        <p className="leading-relaxed text-muted-foreground">
-          Importing gradebook data is not yet available for courses in{" "}
-          {lms.name}.
+        <p className="leading-relaxed rounded-md bg-muted p-4">
+          Importing grades is not yet available for {lms.name} courses. You
+          can skip this step and go straight to <strong>Generate teams</strong>.
         </p>
       )}
     </div>
@@ -202,37 +200,26 @@ const BASE_STEPS: Record<StepKey, StepDefinition> = {
     completed: false,
     enabled: true,
   },
-  [STEP.STUDENT_PROFILES]: {
-    title: "Define student profile",
-    description:
-      "Some generic information about completing this step goes here. Answer basic questions and then provide the relevant CTA.",
-    current: false,
-    completed: false,
-    enabled: false,
-  },
   [STEP.STUDENT_DATA]: {
-    title: "Elicit student information",
+    title: "Add student data (optional)",
     description: <StudentDataComponent />,
     current: false,
     completed: false,
     enabled: true,
-  },
-  [STEP.PROJECT_SETUP]: {
-    title: "(Optional) Project setup",
-    description:
-      "Some generic information about completing this step goes here. Answer basic questions and then provide the relevant CTA.",
-    current: false,
-    completed: false,
-    enabled: false,
   },
   [STEP.GENERATE_TEAMS]: {
     title: "Generate teams",
     description: (
       <div className="flex flex-col gap-4 max-w-[55ch]">
         <p className="leading-relaxed">
-          Choose the team size and the criteria for the teams (distribute or
-          cluster attributes, tokenism protection) and order them by priority.
-          Teamable then generates the teams automatically.
+          Choose the team size and, if you like, criteria for the teams, for
+          example mixing or grouping students by an attribute. Teamable then
+          forms the teams automatically.
+        </p>
+        <p className="leading-relaxed">
+          Without criteria, students are assigned to teams randomly. You can
+          generate teams as often as you like; each result is saved under{" "}
+          <strong>Teams</strong>.
         </p>
       </div>
     ),

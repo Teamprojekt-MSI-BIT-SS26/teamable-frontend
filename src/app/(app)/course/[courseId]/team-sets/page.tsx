@@ -10,10 +10,11 @@ import { columns } from "@/app/(app)/course/[courseId]/team-sets/columns"
 import { useRouter } from "next/navigation"
 import { useGenerateTeams } from "@/hooks/use-generate-teams"
 import { TeamFormationSettingsDialog } from "@/app/(app)/course/[courseId]/components/TeamFormationSettingsDialog"
+import { LoadErrorState } from "@/components/StateMessage"
 
 export default function TeamSetListPage() {
-  const { courseId } = useCourse()
-  const { data, refetch } = useListTeamSets()
+  const { courseId, lms } = useCourse()
+  const { data, isPending: isLoading, error, refetch } = useListTeamSets()
   const router = useRouter()
 
   const { generateTeamsAsync, isPending } = useGenerateTeams()
@@ -27,11 +28,8 @@ export default function TeamSetListPage() {
 
   return (
     <PageView
-      title={"Team sets"}
-      breadcrumbs={[
-        { title: "Home", href: "/" },
-        { title: "Team sets", href: `/course/${courseId}/team-sets/` },
-      ]}
+      title="Teams"
+      description={`Each time you generate teams, the result is saved here as a team set. Open a team set to see its teams and export them to ${lms.name}.`}
       actions={[
         {
           onClick: async () => {
@@ -42,16 +40,26 @@ export default function TeamSetListPage() {
         },
       ]}
     >
-      <DataTable<Omit<TeamSet, "teams">>
-        columns={columns}
-        data={data ?? []}
-        isPaginated={false}
-        searchBarOptions={{
-          placeholder: "Search for a team set",
-          searchColumn: "name",
-        }}
-        rowAction={rowAction}
-      />
+      {error ? (
+        <LoadErrorState
+          what="your team sets"
+          error={error}
+          onRetry={() => void refetch()}
+        />
+      ) : (
+        <DataTable<Omit<TeamSet, "teams">>
+          columns={columns}
+          data={data ?? []}
+          isPaginated={false}
+          isLoading={isLoading}
+          emptyState="No teams yet. Click “Generate teams” to form your first teams."
+          searchBarOptions={{
+            placeholder: "Search team sets...",
+            searchColumn: "name",
+          }}
+          rowAction={rowAction}
+        />
+      )}
       <TeamFormationSettingsDialog
         open={teamFormationDialogOpen}
         setOpen={setTeamFormationDialogOpen}

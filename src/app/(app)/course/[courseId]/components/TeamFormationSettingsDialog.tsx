@@ -184,7 +184,7 @@ export const TeamFormationSettingsDialog = ({
         {isLoading ? (
           <p className="text-sm text-muted-foreground">Loading students and attributes...</p>
         ) : isError || !hasOptions ? (
-          <p className="text-sm text-red-500">
+          <p className="text-sm text-destructive">
             The students and attributes of this course could not be loaded.
           </p>
         ) : (
@@ -281,7 +281,7 @@ const TeamFormationSettingsForm = ({
                 min={MIN_TEAM_SIZE}
                 max={options.num_students || undefined}
                 step={1}
-                className={cn("w-32", showTeamSizeError && "border-red-500")}
+                className={cn("w-32", showTeamSizeError && "border-destructive")}
                 aria-invalid={showTeamSizeError}
                 value={values.teamSize}
                 onChange={(event) =>
@@ -382,7 +382,7 @@ const TeamFormationSettingsForm = ({
 
             <DialogFooter className="items-center gap-2">
               {submitted && !isValid(errors) && (
-                <p className="text-sm text-red-500 sm:mr-auto">
+                <p className="text-sm text-destructive sm:mr-auto">
                   Please fix the highlighted settings.
                 </p>
               )}
@@ -444,7 +444,7 @@ const CriterionRow = ({
       className={cn(
         "rounded-md border bg-background p-3",
         isDragging && "relative z-10 shadow-md",
-        showErrors && errors && "border-red-500",
+        showErrors && errors && "border-destructive",
       )}
     >
       <div className="flex items-start gap-2">
@@ -487,7 +487,7 @@ const CriterionRow = ({
                 >
                   <SelectTrigger
                     id={id("attribute")}
-                    className={cn(error("attributeId") && "border-red-500")}
+                    className={cn(error("attributeId") && "border-destructive")}
                     aria-invalid={!!error("attributeId")}
                   >
                     <SelectValue placeholder="Select attribute..." />
@@ -514,7 +514,7 @@ const CriterionRow = ({
                     >
                       <SelectTrigger
                         id={id("option")}
-                        className={cn(error("optionId") && "border-red-500")}
+                        className={cn(error("optionId") && "border-destructive")}
                         aria-invalid={!!error("optionId")}
                       >
                         <SelectValue placeholder="Select value..." />
@@ -538,7 +538,7 @@ const CriterionRow = ({
                       type="number"
                       min={2}
                       step={1}
-                      className={cn(error("minCount") && "border-red-500")}
+                      className={cn(error("minCount") && "border-destructive")}
                       aria-invalid={!!error("minCount")}
                       value={criterion.minCount}
                       onChange={(event) =>
@@ -595,7 +595,7 @@ const CriterionRow = ({
 }
 
 const FieldError = ({ message }: { message?: string }) =>
-  message ? <p className="text-xs text-red-500">{message}</p> : null
+  message ? <p className="text-xs text-destructive">{message}</p> : null
 
 /** why a criterion cannot be added to the list, per type; undefined if it can */
 const getUnavailableReasons = (

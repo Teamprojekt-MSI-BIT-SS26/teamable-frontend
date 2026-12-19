@@ -1,5 +1,6 @@
 "use client"
 import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 import { Action, NonEmptyArray } from "@/types"
 import { CheckIcon } from "lucide-react"
 import { ReactNode, useEffect, useState } from "react"
@@ -27,14 +28,17 @@ export const SetupStepDetailCard = ({ steps }: StepDetailCardProps) => {
   }, [steps])
 
   return (
-    <div className="lg:min-h-[60dvh] flex flex-col lg:flex-row border border-gray-300 rounded-xl">
-      <div className="p-8 pt-10 lg:p-14 flex-[3] flex flex-col gap-8 justify-between border-b lg:border-r lg:border-b-0 border-gray-300">
+    <div className="lg:min-h-[50dvh] flex flex-col lg:flex-row">
+      <div className="p-6 pt-8 lg:p-12 flex-[3] flex flex-col gap-8 justify-between border-b lg:border-r lg:border-b-0">
         <div className="flex flex-col gap-6 text-sm lg:text-base leading-normal">
           <div className="flex flex-col gap-2">
-            <p className="text-sm opacity-50">Step {selectedStepIndex + 1}</p>
-            <p className="font-semibold text-lg lg:text-2xl">
-              {selectedStep.title}
+            <p className="text-sm font-medium text-muted-foreground">
+              Step {selectedStepIndex + 1} of {steps.length}
+              {selectedStep.completed && " · Done"}
             </p>
+            <h2 className="font-semibold text-lg lg:text-2xl">
+              {selectedStep.title}
+            </h2>
           </div>
           {selectedStep.description}
         </div>
@@ -52,6 +56,8 @@ export const SetupStepDetailCard = ({ steps }: StepDetailCardProps) => {
                 onClick={selectedStep.action.onClick}
                 loading={selectedStep.action.loading}
                 disabled={selectedStep.action.disabled}
+                // repeating a finished step is possible, but not the main thing to do
+                variant={selectedStep.completed ? "outline" : "default"}
               >
                 {selectedStep.action.content}
               </Button>
@@ -59,58 +65,57 @@ export const SetupStepDetailCard = ({ steps }: StepDetailCardProps) => {
           )}
         </div>
       </div>
-      <div className="flex-[2]">
+      <ol className="flex-[2]" aria-label="Setup steps">
         {steps.map((step, index) => {
+          const isSelected = index === selectedStepIndex
+          const isDone = step.enabled && step.completed
           return (
-            <div
-              key={`step-${index}`}
-              tabIndex={0}
-              className={`
-                flex items-center gap-4 px-6 py-4 border-b border-gray-300 transition
-                lg:gap-5
-                ${index === 0 ? "lg:rounded-tr-xl" : ""}
-                ${index === steps.length - 1 ? "border-b-0 lg:border-b rounded-b-xl lg:rounded-b-none" : ""}
-                ${step.enabled ? "hover:bg-gray-100 hover:cursor-pointer" : ""}
-                ${index === selectedStepIndex ? "border-l-2 border-l-black bg-gray-50" : ""}
-              `}
-              onClick={() => step.enabled && setSelectedStepIndex(index)}
-              aria-disabled={!step.enabled}
-            >
-              <div
-                className={`
-                  flex-shrink-0 inline-flex items-center justify-center rounded-full w-[2rem] h-[2rem] text-white text-sm
-                  lg:w-[2.75rem] lg:h-[2.75rem]
-                  ${step.enabled && step.completed ? "bg-green-500" : "bg-black"}
-                  ${step.enabled ? "opacity-100" : "opacity-20"}
-                `}
+            <li key={`step-${index}`} className="border-b last:border-b-0 lg:last:border-b">
+              <button
+                type="button"
+                disabled={!step.enabled}
+                aria-current={isSelected ? "step" : undefined}
+                className={cn(
+                  "flex w-full items-center gap-4 border-l-[3px] px-6 py-4 text-left transition lg:gap-5",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+                  isSelected
+                    ? "border-l-highlight bg-accent"
+                    : "border-l-transparent",
+                  step.enabled && !isSelected && "hover:bg-muted",
+                  !step.enabled && "opacity-40",
+                )}
+                onClick={() => step.enabled && setSelectedStepIndex(index)}
               >
-                {step.enabled && step.completed ? (
-                  <CheckIcon className="w-5" />
-                ) : (
-                  index + 1
-                )}
-              </div>
-              <div className="flex gap-2 items-center justify-between w-full">
-                <p
-                  className={`
-                    text-sm lg:text-base 
-                    ${step.enabled ? "opacity-100" : "opacity-20"}
-                  `}
+                <span
+                  className={cn(
+                    "flex-shrink-0 inline-flex items-center justify-center rounded-full w-[2rem] h-[2rem] text-sm font-semibold lg:w-[2.5rem] lg:h-[2.5rem]",
+                    // done: filled, next step: outlined, others: grey
+                    isDone
+                      ? "bg-primary text-primary-foreground"
+                      : step.current
+                        ? "border-2 border-primary bg-background text-primary"
+                        : "bg-secondary text-secondary-foreground",
+                  )}
                 >
-                  {step.title}
-                </p>
-                {step.current && (
-                  <div className="px-[0.4rem] py-[0.2rem] bg-gray-200 text-xs text-gray-600 rounded-md">
-                    Current
-                  </div>
-                )}
-              </div>
-            </div>
+                  {isDone ? (
+                    <CheckIcon aria-label="Done" className="w-5" />
+                  ) : (
+                    index + 1
+                  )}
+                </span>
+                <span className="flex gap-2 items-center justify-between w-full">
+                  <span className="text-sm lg:text-base">{step.title}</span>
+                  {step.current && (
+                    <span className="shrink-0 rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-accent-foreground">
+                      Next step
+                    </span>
+                  )}
+                </span>
+              </button>
+            </li>
           )
         })}
-        {/* spacer so the steps don't get uncomfortably close to the bottom in the side-by-side view */}
-        <div className="lg:min-h-[3rem]" />
-      </div>
+      </ol>
     </div>
   )
 }

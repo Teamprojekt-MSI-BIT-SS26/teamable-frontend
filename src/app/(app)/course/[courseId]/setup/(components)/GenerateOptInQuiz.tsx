@@ -4,7 +4,7 @@ import { useCreateOptInQuiz } from "@/hooks/use-create-opt-in-quiz"
 import { useOnboardingProgress } from "@/hooks/use-onboarding-progress"
 import { useMemo } from "react"
 
-import { Link1Icon } from "@radix-ui/react-icons"
+import { ArrowRightIcon, Link1Icon } from "@radix-ui/react-icons"
 
 interface GenerateOptInQuizProps {
   disabled?: boolean;
@@ -20,10 +20,12 @@ export const GenerateOptInQuiz = ({ disabled = false, disabledReason }: Generate
   }, [data])
 
   return (
-    <div
-      className={`
-        flex px-6 p-4 items-center justify-between border rounded-lg transition border-gray-300
-        ${disabled ? "opacity-50 cursor-not-allowed" : "hover:cursor-pointer hover:bg-gray-100"}
+    <button
+      type="button"
+      disabled={disabled || isPending}
+      className={`text-left
+        flex px-6 p-4 items-center justify-between border rounded-lg transition font-medium
+        ${disabled ? "opacity-50 cursor-not-allowed" : "hover:cursor-pointer hover:bg-accent"}
       `}
       title={disabled ? disabledReason : undefined}
       aria-disabled={disabled}
@@ -38,16 +40,16 @@ export const GenerateOptInQuiz = ({ disabled = false, disabledReason }: Generate
         }
       }}
     >
-      {hasCreatedOptInQuiz ? "View opt-in quiz" : "Generate opt-in quiz"}
-      <div
+      {hasCreatedOptInQuiz ? "View opt-in quiz" : "Create opt-in quiz"}
+      <span
         className={`
-          flex-shrink-0 inline-flex items-center justify-center rounded-full w-[2rem] h-[2rem] text-white text-sm 
-          ${hasCreatedOptInQuiz ? "bg-green-500" : "bg-black"}
+          flex-shrink-0 inline-flex items-center justify-center rounded-full w-[2rem] h-[2rem] text-primary-foreground text-sm
+          bg-primary
           ${disabled ? "" : "hover:cursor-pointer"}
         `}
       >
-        {hasCreatedOptInQuiz ? <Link1Icon className="w-5 fill-current" /> : "->"}
-      </div>
-    </div>
+        {hasCreatedOptInQuiz ? <Link1Icon className="w-5 fill-current" /> : <ArrowRightIcon className="w-4" />}
+      </span>
+    </button>
   )
 }

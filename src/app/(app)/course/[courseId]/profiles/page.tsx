@@ -1,20 +1,7 @@
-import PageView from "@/components/views/Page"
-import CategoricalSingle from "./(components)/CategoricalSingle"
-import CategoricalMulti from "./(components)/CategoricalMulti"
+import FeatureUnavailable from "@/components/views/FeatureUnavailable"
 
-const Profiles = () => {
-  return (
-    <PageView
-      title={"Profiles"}
-      breadcrumbs={[
-        { title: "Home", href: "/" },
-        { title: "Profiles", href: "/profiles" },
-      ]}
-    >
-      <CategoricalSingle />
-      <CategoricalMulti />
-    </PageView>
-  )
-}
+// The student profile editor (./(components)) is a prototype and not yet
+// connected to the backend, so it is hidden until it is finished.
+const Profiles = () => <FeatureUnavailable title="Student profiles" />
 
 export default Profiles

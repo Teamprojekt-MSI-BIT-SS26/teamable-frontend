@@ -3,7 +3,6 @@
 import * as React from "react"
 
 import { cn } from "@/lib/utils"
-import { Icons } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -47,10 +46,10 @@ export const SignupForm = () => {
       validationSchema={Yup.object({
         email: Yup.string()
           .email("Please enter a valid email address.")
-          .required("Required."),
+          .required("Please enter your email."),
         password: Yup.string()
-          .min(8, "Password must be longer than 8 characters.")
-          .required("Required."),
+          .min(8, "Your password must be at least 8 characters long.")
+          .required("Please choose a password."),
       })}
       validateOnChange={false}
     >
@@ -61,8 +60,6 @@ export const SignupForm = () => {
 
 const SignUpFormFields = () => {
   const {
-    isValid,
-    isValidating,
     isSubmitting,
     values,
     submitForm,
@@ -86,7 +83,7 @@ const SignUpFormFields = () => {
             autoCorrect="off"
             onChange={handleChange}
             onBlur={handleBlur}
-            disabled={isSubmitting || isValidating}
+            disabled={isSubmitting}
             value={values.email}
           />
           <InputErrorMessage id="email" name="email" />
@@ -101,7 +98,7 @@ const SignUpFormFields = () => {
             autoCorrect="off"
             onChange={handleChange}
             onBlur={handleBlur}
-            disabled={isSubmitting || isValidating}
+            disabled={isSubmitting}
             value={values.password}
           />
           <div>
@@ -109,17 +106,14 @@ const SignUpFormFields = () => {
           </div>
         </div>
         <Button
-          loading={isSubmitting || isValidating}
-          disabled={!isValid}
+          // not disabled when invalid: clicking shows what is missing
+          loading={isSubmitting}
           onClick={(e) => {
             e.preventDefault()
             void submitForm()
           }}
         >
-          {(isSubmitting || isValidating) && (
-            <Icons.spinner className="mr-2 h-4 w-4 animate-spin" />
-          )}
-          Sign up with email
+          Create account
         </Button>
       </div>
     </form>

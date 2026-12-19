@@ -5,7 +5,9 @@ import { useCourse } from "@/app/(app)/course/[courseId]/(hooks)/useCourse"
 import { useParams } from "next/navigation"
 import { useTeamSet } from "@/hooks/use-team-set"
 import { useExportTeamSetLms } from "@/hooks/use-export-team-set-lms"
-import { getUnavailableHint } from "@/lib/lms"
+import { LoadErrorState, LoadingState } from "@/components/StateMessage"
+import { buttonVariants } from "@/components/ui/button"
+import Link from "next/link"
 import { TeamSet } from "@/_temp_types/teamSet"
 import { DataTable } from "@/components/ui/data-table"
 import React, { useState } from "react"
@@ -16,7 +18,7 @@ import { MoodleTokenDialog } from "@/app/(app)/course/[courseId]/team-sets/[team
 export default function TeamSetDetailPage() {
   const { teamSetId } = useParams<{ teamSetId: `${number}` }>()
   const { courseId, lms } = useCourse()
-  const { data: teamSet, isLoading } = useTeamSet({
+  const { data: teamSet, isLoading, error, refetch } = useTeamSet({
     teamSetId: Number(teamSetId),
   })
   const [tokenDialogOpen, setTokenDialogOpen] = useState(false)
@@ -30,9 +32,40 @@ export default function TeamSetDetailPage() {
   })
   const exportThisTeamSet = () => exportTeamSet({ teamSet: Number(teamSetId) })
 
-  if (!teamSetId || isLoading || !teamSet) return null
+  const teamSetsHref = `/course/${courseId}/team-sets`
 
-  // todo: do this better
+  if (isLoading) {
+    return (
+      <PageView
+        title="Team set"
+        breadcrumbs={[{ title: "Teams", href: teamSetsHref }, { title: "Team set", href: "" }]}
+      >
+        <LoadingState label="Loading teams..." />
+      </PageView>
+    )
+  }
+
+  if (!teamSet) {
+    return (
+      <PageView
+        title="Team set"
+        breadcrumbs={[{ title: "Teams", href: teamSetsHref }, { title: "Team set", href: "" }]}
+      >
+        <LoadErrorState
+          what="this team set"
+          error={error}
+          onRetry={() => void refetch()}
+          actions={
+            <Link href={teamSetsHref} className={buttonVariants({ variant: "outline" })}>
+              Back to all teams
+            </Link>
+          }
+        />
+      </PageView>
+    )
+  }
+
+  // shown as an extra row so that no student is left out of the overview
   const unassignedStudentTeam: Team = {
     id: 1,
     name: "Unassigned Students",
@@ -43,30 +76,41 @@ export default function TeamSetDetailPage() {
   return (
     <PageView
       title={teamSet.name}
+      description={
+        lms.features.exportTeams
+          ? `Check the teams below. When you are happy with them, export them to ${lms.name}.`
+          : "Check the teams below."
+      }
       breadcrumbs={[
-        { title: "Home", href: "/" },
-        { title: "Team sets", href: `/course/${courseId}/team-sets/` },
+        { title: "Teams", href: teamSetsHref },
         {
           title: teamSet.name,
-          href: `/course/${courseId}/team-sets/${teamSetId}`,
+          href: `${teamSetsHref}/${teamSetId}`,
         },
       ]}
-      actions={[
-        {
-          onClick: exportThisTeamSet,
-          content: `Export to ${lms.name}`,
-          loading: isPending,
-          disabled: !lms.features.exportTeams,
-          disabledReason: getUnavailableHint(lms),
-        },
-      ]}
+      // hidden for LMSs that don't support it, instead of a disabled button
+      actions={
+        lms.features.exportTeams
+          ? [
+            {
+              onClick: exportThisTeamSet,
+              content: `Export to ${lms.name}`,
+              loading: isPending,
+            },
+          ]
+          : undefined
+      }
     >
       <DataTable<Team>
         columns={columns}
         isPaginated={false}
-        data={teamSet.teams ? [...teamSet.teams, unassignedStudentTeam] : []}
+        data={[
+          ...(teamSet.teams ?? []),
+          ...(unassignedStudentTeam.members.length > 0 ? [unassignedStudentTeam] : []),
+        ]}
+        emptyState="This team set has no teams."
         searchBarOptions={{
-          placeholder: "Search for a team or student",
+          placeholder: "Search teams or students...",
           searchColumn: "name",
         }}
       />

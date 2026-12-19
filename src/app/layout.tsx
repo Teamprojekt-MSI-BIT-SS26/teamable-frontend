@@ -18,7 +18,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
+    <html lang="en" data-theme={process.env.NEXT_PUBLIC_UI_THEME ?? "teal"}>
       <body className={`${manrope.className}`}>
         <QueryClientProvider>
           {children}

@@ -27,6 +27,7 @@ interface StudentsContextType {
    */
   studentsToDisplay: Student[];
   refetch: () => void;
+  error: unknown;
   totalStudents: number;
   totalPages: number;
   isLoading: boolean;
@@ -70,6 +71,7 @@ const StudentsContext = createContext<StudentsContextType>({
   totalPages: 0,
   isLoading: true,
   refetch: () => {},
+  error: null,
   filters: {
     sort: {
       value: "",
@@ -306,7 +308,8 @@ export const StudentsProvider: React.FC<PropsWithChildren> = ({ children }) => {
     pageSize,
     selectedSections,
   } = useStudentsFilters()
-  const { data, isLoading, refetch } = useStudentsQuery({
+  // isPending (not isLoading) also covers the time before the query is enabled
+  const { data, isPending: isLoading, error, refetch } = useStudentsQuery({
     courseId,
     queryString,
     enabled: !initialFiltersLoading,
@@ -326,6 +329,7 @@ export const StudentsProvider: React.FC<PropsWithChildren> = ({ children }) => {
       value={{
         studentsToDisplay,
         refetch,
+        error,
         isLoading,
         totalStudents,
         totalPages,

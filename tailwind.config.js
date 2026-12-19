@@ -21,6 +21,12 @@ module.exports = {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
         ring: "hsl(var(--ring))",
+        page: "hsl(var(--page))",
+        highlight: "hsl(var(--highlight))",
+        success: {
+          DEFAULT: "hsl(var(--success))",
+          foreground: "hsl(var(--success-foreground))",
+        },
         background: "hsl(var(--background))",
         foreground: "hsl(var(--foreground))",
         primary: {
@@ -73,5 +79,9 @@ module.exports = {
       },
     },
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [
+    require("tailwindcss-animate"),
+    // "original:" styles apply only in the colour variant "original" (the design before the redesign)
+    ({ addVariant }) => addVariant("original", '[data-theme="original"] &'),
+  ],
 }

@@ -44,6 +44,10 @@ type DataTableProps<TData> = {
   rowAction?: (row: TData) => void;
   // Toggle pagination
   isPaginated?: boolean;
+  // Shown while the data is loading
+  isLoading?: boolean;
+  // Shown when there is no data at all (not when a search has no matches)
+  emptyState?: React.ReactNode;
 };
 
 const DataTable = <TData, >({
@@ -54,6 +58,8 @@ const DataTable = <TData, >({
   actionItems,
   rowAction,
   isPaginated,
+  isLoading = false,
+  emptyState,
 }: DataTableProps<TData>) => {
   const [sorting, setSorting] = React.useState<SortingState>([])
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>(
@@ -81,7 +87,7 @@ const DataTable = <TData, >({
   return (
     <>
       <div className="flex items-center justify-between">
-        <div className="flex items-center py-4 min-w-[25vw]">
+        <div className="flex items-center pb-4 min-w-[25vw]">
           {/* make the search bar work on multiple columns of table: firstName, lastName, id */}
           {searchBarOptions && (
             <SearchBar
@@ -105,7 +111,7 @@ const DataTable = <TData, >({
           {!!actionItems && !!table && actionItems(table)}
         </div>
       </div>
-      <div className="rounded-md border mb-5">
+      <div className="rounded-md border">
         <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
@@ -132,7 +138,7 @@ const DataTable = <TData, >({
                   key={row.id}
                   data-state={row.getIsSelected() && "selected"}
                   onClick={() => rowAction && rowAction(row.original)}
-                  className={rowAction && "hover:cursor-pointer"}
+                  className={rowAction && "hover:cursor-pointer hover:bg-accent"}
                 >
                   {row.getVisibleCells().map((cell) => (
                     <TableCell key={cell.id}>
@@ -148,9 +154,13 @@ const DataTable = <TData, >({
               <TableRow>
                 <TableCell
                   colSpan={columns.length}
-                  className="h-24 text-center"
+                  className="h-24 text-center text-muted-foreground"
                 >
-                  No results.
+                  {isLoading
+                    ? "Loading..."
+                    : data.length > 0
+                      ? "No matches for your search."
+                      : (emptyState ?? "Nothing here yet.")}
                 </TableCell>
               </TableRow>
             )}

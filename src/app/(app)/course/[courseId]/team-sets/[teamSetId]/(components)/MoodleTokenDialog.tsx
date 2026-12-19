@@ -68,7 +68,7 @@ export const MoodleTokenDialog = ({
               service token. You only have to enter it once.
             </DialogDescription>
           </DialogHeader>
-          {reason && <p className="text-sm text-red-500">{reason}</p>}
+          {reason && <p className="text-sm text-destructive">{reason}</p>}
           <ol className="text-sm list-decimal pl-5 text-muted-foreground">
             <li>Open Moodle and click your profile picture.</li>
             <li>Go to Preferences → Security keys.</li>
@@ -86,7 +86,7 @@ export const MoodleTokenDialog = ({
               autoComplete="off"
               spellCheck={false}
             />
-            {errorMessage && <p className="text-sm text-red-500">{errorMessage}</p>}
+            {errorMessage && <p className="text-sm text-destructive">{errorMessage}</p>}
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => close(false)}>

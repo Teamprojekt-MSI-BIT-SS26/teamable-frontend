@@ -33,6 +33,8 @@ import {
 import { columns } from "../(table)/columns"
 import { Student } from "@/_temp_types/student"
 import { Updater } from "@tanstack/table-core"
+import { LoadErrorState } from "@/components/StateMessage"
+import { useCourse } from "@/app/(app)/course/[courseId]/(hooks)/useCourse"
 
 type DataTableProps<TData, TValue> = {
   columns: ColumnDef<TData, TValue>[];
@@ -45,7 +47,8 @@ const DataTable = <TData, TValue>({
 }: DataTableProps<TData, TValue>) => {
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({})
   const [columnFilters, setColumnFilters] = useState<ColumnFiltersState>([])
-  const { isLoading, filters, totalPages } = useStudents()
+  const { isLoading, error, refetch, filters, totalPages } = useStudents()
+  const { lms } = useCourse()
 
   // This is the sorting state for the UI, we still need to tell our context about sorting changes
   const [sorting, setSorting] = useState<SortingState | null>(null)
@@ -105,6 +108,18 @@ const DataTable = <TData, TValue>({
     manualPagination: true,
   })
 
+  if (error) {
+    return (
+      <LoadErrorState
+        what="the students"
+        error={error}
+        onRetry={() => void refetch()}
+      />
+    )
+  }
+
+  const hasSearch = filters.searchQuery.value.length > 0
+
   return (
     <div className="space-y-4">
       <DataTableToolbar table={table} />
@@ -149,9 +164,13 @@ const DataTable = <TData, TValue>({
               <TableRow>
                 <TableCell
                   colSpan={columns.length}
-                  className="h-24 text-center"
+                  className="h-24 text-center text-muted-foreground"
                 >
-                  {isLoading ? "Loading..." : "No results."}
+                  {isLoading
+                    ? "Loading..."
+                    : hasSearch
+                      ? "No students match your search."
+                      : `No students yet. Click “Import students” to import them from ${lms.name}.`}
                 </TableCell>
               </TableRow>
             )}

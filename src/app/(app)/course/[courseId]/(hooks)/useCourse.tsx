@@ -1,6 +1,8 @@
 "use client"
 
-import Custom404 from "@/app/not-found"
+import NavbarPlain from "@/components/NavbarPlain"
+import { LoadErrorState, LoadingState } from "@/components/StateMessage"
+import { isApiError } from "@/app/(providers)/query-client-provider"
 import {
   createContext,
   PropsWithChildren,
@@ -41,6 +43,8 @@ export const CourseProvider: React.FC<PropsWithChildren> = ({ children }) => {
     data: course,
     getCourseAsync,
     isLoading,
+    error,
+    refetch,
   } = useCourseQuery({ courseId: Number(courseId) })
 
   useEffect(() => {
@@ -50,11 +54,41 @@ export const CourseProvider: React.FC<PropsWithChildren> = ({ children }) => {
   }, [getCourseAsync, courseId])
 
   if (isLoading) {
-    return <main className="container flex-col min-h-screen pb-8" />
+    return (
+      <>
+        <NavbarPlain />
+        <LoadingState label="Loading your course..." className="py-32" />
+      </>
+    )
   }
 
-  if (!course || course && !("id" in course)) {
-    return <Custom404 errorMessage="Course not found" />
+  if (!course || !("id" in course)) {
+    return (
+      <>
+        <NavbarPlain />
+        <main className="container py-16">
+          <div className="rounded-xl border bg-card shadow-sm">
+            {isApiError(error, 404) ? (
+              <LoadErrorState
+                what="this course"
+                error={error}
+                actions={
+                  <p className="text-sm text-muted-foreground">
+                    Please open Teamable again from your course in your learning platform (e.g. Moodle).
+                  </p>
+                }
+              />
+            ) : (
+              <LoadErrorState
+                what="this course"
+                error={error}
+                onRetry={() => void refetch()}
+              />
+            )}
+          </div>
+        </main>
+      </>
+    )
   }
 
   return (

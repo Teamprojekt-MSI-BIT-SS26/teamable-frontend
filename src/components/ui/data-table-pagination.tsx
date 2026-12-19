@@ -42,7 +42,7 @@ export function DataTablePagination<TData>({
       <div className="flex items-center space-x-6 lg:space-x-8">
         <div className="flex items-center space-x-2">
           <Text element="p" as="mutedText">
-            Row per page
+            Rows per page
           </Text>
           <Select
             value={`${table.getState().pagination.pageSize}`}

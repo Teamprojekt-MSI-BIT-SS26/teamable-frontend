@@ -1,18 +1,27 @@
-import { Text } from "@/components/ui/text"
+import NavbarPlain from "@/components/NavbarPlain"
+import { StateMessage } from "@/components/StateMessage"
+import { buttonVariants } from "@/components/ui/button"
+import Link from "next/link"
 
-const Custom404 = ({ errorMessage }: { errorMessage: string }) => {
+const NotFound = () => {
   return (
-    <div className="flex h-screen">
-      <div className="m-auto flex flex-col items-center gap-3 pb-16">
-        <Text element="h3" as="h3">
-          Page not found
-        </Text>
-        <Text element="p" as="smallText">
-          { errorMessage }
-        </Text>
-      </div>
-    </div>
+    <>
+      <NavbarPlain />
+      <main className="container py-16">
+        <div className="rounded-xl border bg-card shadow-sm">
+          <StateMessage
+            title="Page not found"
+            description="This page doesn't exist or has been moved. Check the link, or go back to your course."
+            actions={
+              <Link href="/" className={buttonVariants()}>
+                Go to my course
+              </Link>
+            }
+          />
+        </div>
+      </main>
+    </>
   )
 }
 
-export default Custom404
+export default NotFound

@@ -42,8 +42,8 @@ export const LogInForm = () => {
       initialValues={{ email: "", password: "" }}
       onSubmit={onSubmit}
       validationSchema={Yup.object({
-        email: Yup.string().required("Required."),
-        password: Yup.string().required("Required."),
+        email: Yup.string().required("Please enter your email."),
+        password: Yup.string().required("Please enter your password."),
       })}
       validateOnChange={false}
     >
@@ -54,8 +54,6 @@ export const LogInForm = () => {
 
 const LogInFormFields = () => {
   const {
-    isValid,
-    isValidating,
     isSubmitting,
     values,
     submitForm,
@@ -79,7 +77,7 @@ const LogInFormFields = () => {
             autoCorrect="off"
             onChange={handleChange}
             onBlur={handleBlur}
-            disabled={isSubmitting || isValidating}
+            disabled={isSubmitting}
             value={values.email}
           />
           <InputErrorMessage id="email" name="email" />
@@ -94,7 +92,7 @@ const LogInFormFields = () => {
             autoCorrect="off"
             onChange={handleChange}
             onBlur={handleBlur}
-            disabled={isSubmitting || isValidating}
+            disabled={isSubmitting}
             value={values.password}
           />
           <div>
@@ -102,14 +100,14 @@ const LogInFormFields = () => {
           </div>
         </div>
         <Button
-          loading={isSubmitting || isValidating}
-          disabled={!isValid}
+          // not disabled when invalid: clicking shows what is missing
+          loading={isSubmitting}
           onClick={(e) => {
             e.preventDefault()
             void submitForm()
           }}
         >
-          Login
+          Log in
         </Button>
       </div>
     </form>

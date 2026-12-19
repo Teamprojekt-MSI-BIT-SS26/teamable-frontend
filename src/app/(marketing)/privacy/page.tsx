@@ -11,16 +11,15 @@ const PrivacyPolicyPage = () => {
             Disclosure
           </Text>
           <Text element="p" as="mutedText" className="max-w-[64ch]">
-            Include this disclosure in the syllabus of courses using Study
-            Buddy.
+            Include this disclosure in the syllabus of courses using
+            Teamable.
           </Text>
         </div>
         <Separator className="max-w-[64ch]" />
         <div className="flex flex-col gap-4">
           <Text element="p" className="max-w-[64ch]">
-            As part of this course, you will have the option to utilize Study
-            Buddy, an application designed to facilitate student pairing for
-            collaborative learning activities.
+            As part of this course, you will have the option to use Teamable,
+            an application that forms student teams for group work.
           </Text>
           <Text element="p" className="italic max-w-[64ch]">
             Your personal information, including your name, Student ID, and
@@ -29,15 +28,15 @@ const PrivacyPolicyPage = () => {
             Protection of Privacy Act (FIPPA).
           </Text>
           <Text element="p" className="italic max-w-[64ch]">
-            By agreeing to use Study Buddy, you authorize the application to
+            By agreeing to use Teamable, you authorize the application to
             access this information from your institution&apos;s learning
             management system solely for the purpose of
-            matching you with compatible study partners. The information
+            forming teams in this course. The information
             collected will not be used for any other purpose or shared with
             third parties external to the University.
           </Text>
           <Text element="p" className="italic max-w-[64ch]">
-            Your participation in using Study Buddy is entirely voluntary. If
+            Your participation in using Teamable is entirely voluntary. If
             you have any questions or concerns about the collection, use, or
             disclosure of your personal information, please contact Dr. Bowen
             Hui at bowen.hui[at]ubc[dot]ca.

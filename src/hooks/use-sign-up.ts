@@ -27,12 +27,22 @@ export const useSignUp = () => {
         })
       },
       onError: (error) => {
+        if (!error || typeof error !== "object") {
+          // e.g. the server can't be reached: without this, nothing would happen
+          toast({
+            variant: "destructive",
+            title: "Unable to sign up",
+            description: "Please check your internet connection and try again.",
+          })
+          return
+        }
         if ("token" in error) {
           console.error(error.token.join(","))
           toast({
             variant: "destructive",
             title: "Unable to sign up",
-            description: "Unverified sign up denied.",
+            description:
+              "This sign-up link is invalid or has expired. Please open Teamable again from your course.",
           })
         }
         if ("non_field_errors" in error) {

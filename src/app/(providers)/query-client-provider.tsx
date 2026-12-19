@@ -50,6 +50,25 @@ export async function defaultMutationFn<TArgs>(
   return data
 }
 
+/**
+ * Thrown by the default query function when the backend answers with an error,
+ * so pages can show an error message instead of rendering the error body as data.
+ */
+export class ApiError extends Error {
+  status: number
+  data: unknown
+
+  constructor(status: number, data: unknown) {
+    super(`Request failed with status ${status}`)
+    this.status = status
+    this.data = data
+  }
+}
+
+export const isApiError = (error: unknown, ...statuses: number[]) =>
+  error instanceof ApiError &&
+  (statuses.length === 0 || statuses.includes(error.status))
+
 async function defaultQueryFn({ queryKey }: { queryKey: readonly any[] }) {
   const res = await fetch(
     appendTrailingSlashIfNeeded(
@@ -61,12 +80,21 @@ async function defaultQueryFn({ queryKey }: { queryKey: readonly any[] }) {
       },
     },
   )
-  return res.json()
+  const data = await res.json().catch(() => null)
+  if (!res.ok) {
+    throw new ApiError(res.status, data)
+  }
+  return data
 }
 
 const queryClient = new QueryClient({
   defaultOptions: {
-    queries: { queryFn: defaultQueryFn },
+    queries: {
+      queryFn: defaultQueryFn,
+      // client errors (e.g. not found, no access) won't go away by retrying
+      retry: (failureCount, error) =>
+        !isApiError(error, 400, 401, 403, 404) && failureCount < 2,
+    },
   },
 })
 

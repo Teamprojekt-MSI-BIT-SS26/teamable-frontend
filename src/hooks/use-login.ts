@@ -21,11 +21,18 @@ export const useLogin = () => {
       router.push(ROUTES.BASE)
     },
     onError: (error) => {
-      if ("non_field_errors" in error) {
+      if (error && typeof error === "object" && "non_field_errors" in error) {
         toast({
           variant: "destructive",
-          title: "Unable to login",
+          title: "Unable to log in",
           description: error.non_field_errors?.join("\n"),
+        })
+      } else if (!error || typeof error !== "object" || !("email" in error || "password" in error)) {
+        // e.g. the server can't be reached: without this, nothing would happen
+        toast({
+          variant: "destructive",
+          title: "Unable to log in",
+          description: "Please check your internet connection and try again.",
         })
       }
     },

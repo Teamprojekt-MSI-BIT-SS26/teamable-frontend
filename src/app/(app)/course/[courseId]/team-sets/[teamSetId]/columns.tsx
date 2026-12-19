@@ -27,7 +27,7 @@ export const columns: ColumnDef<Team>[] = [
           <div className="flex flex-col gap-2">
             <Text element="p">{String(getValue())}</Text>
             <Text element="p" as="mutedText">
-              These students are unassigned and are not treated as a team.
+              These students are not in any team yet.
             </Text>
           </div>
         )
@@ -54,7 +54,7 @@ export const columns: ColumnDef<Team>[] = [
             <Badge
               key={member.id}
               variant="secondary"
-              className={`rounded-sm ${member.lms_link ? "group hover:bg-zinc-700 hover:cursor-pointer transition-colors duration-300" : ""}`}
+              className={`rounded-sm ${member.lms_link ? "group hover:bg-primary hover:cursor-pointer transition-colors duration-300" : ""}`}
               onClick={() => {
                 if (!member.lms_link) return
                 window.open(member.lms_link, "_blank")
@@ -62,7 +62,7 @@ export const columns: ColumnDef<Team>[] = [
             >
               <Text
                 element="p"
-                className={`text-sm ${member.lms_link ? "group-hover:text-white transition-colors duration-300" : ""}`}
+                className={`text-sm ${member.lms_link ? "group-hover:text-primary-foreground transition-colors duration-300" : ""}`}
               >
                 {member.name}
               </Text>

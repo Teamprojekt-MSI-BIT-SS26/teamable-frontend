@@ -2,7 +2,6 @@
 
 import { CourseProvider } from "./(hooks)/useCourse"
 import Navbar from "@/components/Navbar"
-import { Separator } from "@/components/ui/separator"
 
 export default function RootLayout({
   children,
@@ -10,12 +9,9 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <>
-      <CourseProvider>
-        <Navbar />
-        <Separator />
-        {children}
-      </CourseProvider>
-    </>
+    <CourseProvider>
+      <Navbar />
+      {children}
+    </CourseProvider>
   )
 }

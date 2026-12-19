@@ -12,7 +12,7 @@ export const columns: ColumnDef<Student>[] = [
     header: ({ column }) => (
       <DataTableColumnHeader
         column={column}
-        title="First Name"
+        title="First name"
         hasDropDownMenu={false}
       />
     ),
@@ -29,7 +29,7 @@ export const columns: ColumnDef<Student>[] = [
     header: ({ column }) => (
       <DataTableColumnHeader
         column={column}
-        title="Last Name"
+        title="Last name"
         hasDropDownMenu={false}
       />
     ),

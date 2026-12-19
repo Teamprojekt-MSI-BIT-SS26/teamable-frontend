@@ -2,7 +2,6 @@
 
 import PageView from "@/components/views/Page"
 import { useCourse } from "@/app/(app)/course/[courseId]/(hooks)/useCourse"
-import { getUnavailableHint } from "@/lib/lms"
 import { useImportStudentGradebookData } from "@/hooks/use-import-student-gradebook-data"
 import { useImportStudentsFromLms } from "@/hooks/use-import-students-from-lms"
 import { StudentsProvider, useStudents } from "./(hooks)/useStudents"
@@ -34,10 +33,7 @@ const StudentsPageView = () => {
   return (
     <PageView
       title="Students"
-      breadcrumbs={[
-        { title: "Home", href: "/" },
-        { title: "Students", href: "/students" },
-      ]}
+      description={`All students imported from your ${lms.name} course. Import again to update the list, for example after new students have joined.`}
       actions={[
         {
           content: "Import students",
@@ -47,16 +43,19 @@ const StudentsPageView = () => {
           },
           loading: importStudentsFromLmsPending,
         },
-        {
-          content: "Import gradebook data",
-          onClick: async () => {
-            await importGradebookDataAsync()
-            await refetch()
-          },
-          loading: importStudentGradebookDataPending,
-          disabled: !lms.features.importGradebook,
-          disabledReason: getUnavailableHint(lms),
-        },
+        // hidden for LMSs that don't support it, instead of a disabled button
+        ...(lms.features.importGradebook
+          ? [
+            {
+              content: "Import gradebook data",
+              onClick: async () => {
+                await importGradebookDataAsync()
+                await refetch()
+              },
+              loading: importStudentGradebookDataPending,
+            },
+          ]
+          : []),
       ]}
     >
       <StudentTable />
