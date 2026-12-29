@@ -1,22 +1,33 @@
-name: Lint & type check
+name: CI
 
-on: push
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  run-lint:
-    name: lint
-    runs-on: ubuntu-latest
+  ci:
+    name: ci
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          # Same version as the Dockerfile
+          node-version-file: .nvmrc
+          cache: yarn
       - name: Install dependencies
-        run: yarn
-      - name: Run ESLint
+        run: yarn install --frozen-lockfile
+      - name: Lint
         run: yarn lint
-  type-check:
-    name: types
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - name: Install dependencies
-        run: yarn
-      - name: Run TSC
-        run: tsc
+      - name: Type check
+        run: yarn tsc --noEmit
+      - name: Unit tests
+        run: yarn test
+      - name: Build
+        run: yarn build
