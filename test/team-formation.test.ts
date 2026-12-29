@@ -180,6 +180,13 @@ describe("validateTeamFormationSettings", () => {
     ).toMatch("no students")
   })
 
+  it("tells how to get students into a course without students", () => {
+    const options = { ...OPTIONS, num_students: 0 }
+    expect(
+      validateTeamFormationSettings(values(4, []), options).teamSize,
+    ).toBe("This course has no students yet. Import students first.")
+  })
+
   it("accepts no criteria (random teams)", () => {
     expect(validateTeamFormationSettings(values(4, []), OPTIONS)).toEqual({})
     // a course without attributes, e.g. a Moodle course

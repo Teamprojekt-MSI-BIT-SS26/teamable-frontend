@@ -151,7 +151,7 @@ export function validateTeamFormationSettings(
 
   let distribution: TeamDistribution | null = null
   if (numStudents === 0) {
-    errors.teamSize = "This course has no students yet."
+    errors.teamSize = "This course has no students yet. Import students first."
   } else if (values.teamSize === "" || !Number.isInteger(values.teamSize)) {
     errors.teamSize = "Enter a team size (whole number)."
   } else if (values.teamSize < MIN_TEAM_SIZE) {

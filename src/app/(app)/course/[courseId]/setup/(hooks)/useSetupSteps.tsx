@@ -9,6 +9,7 @@ import { useImportStudentGradebookData } from "@/hooks/use-import-student-gradeb
 import { useImportStudentsFromLms } from "@/hooks/use-import-students-from-lms"
 import { useOnboardingProgress } from "@/hooks/use-onboarding-progress"
 import { Action, NonEmptyArray } from "@/types"
+import { useRouter } from "next/navigation"
 import { ReactNode, useState } from "react"
 
 interface UseSetupStepsReturnType {
@@ -20,7 +21,8 @@ interface UseSetupStepsReturnType {
 
 export const useSetupSteps = (): UseSetupStepsReturnType => {
   const { data, isLoading, refetch } = useOnboardingProgress()
-  const { lms } = useCourse()
+  const { courseId, lms } = useCourse()
+  const router = useRouter()
 
   const {
     importStudentsAsync,
@@ -90,9 +92,13 @@ export const useSetupSteps = (): UseSetupStepsReturnType => {
       open={teamFormationDialogOpen}
       setOpen={setTeamFormationDialogOpen}
       isPending={generateTeamsPending}
-      onSubmit={async (settings) => {
-        await generateTeamsAsync(settings)
-        void refetch()
+      onSubmit={async (settings, dialog) => {
+        // the onboarding progress is reloaded by useGenerateTeams
+        const { team_set_id } = await generateTeamsAsync(settings)
+        // closed during the generation: only the toast links to the new team set
+        if (!dialog.isOpen()) return
+        setTeamFormationDialogOpen(false)
+        router.push(`/course/${courseId}/team-sets/${team_set_id}`)
       }}
     />
   )
